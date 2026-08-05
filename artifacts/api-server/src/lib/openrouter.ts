@@ -13,8 +13,11 @@ export const openrouter = new OpenAI({
   baseURL: "https://openrouter.ai/api/v1",
   defaultHeaders: {
     "HTTP-Referer": "https://omnix.app",
-    "X-Title": "OMNIX",
+    "X-Title": "OMNINOVAX",
   },
 });
 
-export const CHAT_MODEL = "openrouter/free";
+// openrouter/free routes randomly to content-safety classifiers and code models.
+// tencent/hy3:free is a reliable free general-purpose chat model on OpenRouter:
+// clean prose, no markdown artifacts, correct language mirroring, low latency.
+export const CHAT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free";

@@ -44,7 +44,7 @@ export default function LandingPage() {
             style={{ background: "radial-gradient(circle, rgba(124,58,237,0.4) 0%, rgba(37,99,235,0.2) 100%)", border: "1px solid rgba(124,58,237,0.45)", boxShadow: "0 0 20px rgba(124,58,237,0.4)" }}>
             <Sparkles className="w-4 h-4 text-primary" />
           </div>
-          <span className="text-lg font-bold gradient-text tracking-wide">OMNIX</span>
+          <span className="text-lg font-bold gradient-text tracking-wide">OMNINOVAX</span>
         </div>
         <div className="flex items-center gap-3">
           <SignInButton mode="modal">
