@@ -32,10 +32,12 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [voiceMode, setVoiceMode] = useState(false);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const isNearLatestRef = useRef(true);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
 
   const firstName = user?.firstName ?? "User";
 
@@ -45,8 +47,27 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
   ];
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [allMessages]);
+    const container = messagesContainerRef.current;
+    if (!container || !isNearLatestRef.current) return;
+    container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+  }, [conversation?.messages?.length, streamedMessages]);
+
+  function handleMessagesScroll() {
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    const distanceFromLatest = container.scrollHeight - container.scrollTop - container.clientHeight;
+    const isNearLatest = distanceFromLatest <= 48;
+    isNearLatestRef.current = isNearLatest;
+    setShowJumpToLatest((visible) => visible === !isNearLatest ? visible : !isNearLatest);
+  }
+
+  function jumpToLatest() {
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    isNearLatestRef.current = true;
+    setShowJumpToLatest(false);
+    container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+  }
 
   async function sendMessage() {
     if (!input.trim() || isSending) return;
@@ -292,7 +313,11 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
+      <div
+        ref={messagesContainerRef}
+        onScroll={handleMessagesScroll}
+        className="relative flex-1 overflow-y-auto px-6 py-6 space-y-5"
+      >
         {isLoading ? (
           <div className="flex items-center justify-center h-full">
             <div className="w-8 h-8 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
@@ -375,7 +400,16 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
             })}
           </AnimatePresence>
         )}
-        <div ref={messagesEndRef} />
+        {showJumpToLatest && (
+          <button
+            type="button"
+            onClick={jumpToLatest}
+            className="absolute bottom-4 right-4 rounded-full border border-primary/40 bg-background/90 px-3 py-1.5 text-xs text-primary shadow-lg backdrop-blur-sm transition-colors hover:bg-primary/10"
+            aria-label="Jump to latest message"
+          >
+            Jump to Latest
+          </button>
+        )}
       </div>
 
       {/* Voice recording overlay */}
