@@ -47,17 +47,19 @@ export default function ChatScreen() {
   });
 
   useEffect(() => {
-    if (conversation?.messages) {
-      setMessages(
-        conversation.messages.map((m) => ({
-          id: String(m.id),
-          role: m.role as "user" | "assistant",
-          content: m.content,
-          timestamp: new Date(m.createdAt).getTime(),
-        }))
-      );
-    }
-  }, [conversation?.messages?.length]);
+  console.log("Conversation refreshed", conversation?.messages?.length);
+
+  if (conversation?.messages) {
+    setMessages(
+      conversation.messages.map((m) => ({
+        id: String(m.id),
+        role: m.role as "user" | "assistant",
+        content: m.content,
+        timestamp: new Date(m.createdAt).getTime(),
+      }))
+    );
+  }
+}, [conversation?.messages?.length]);
 
   const sendMessage = useCallback(async (text: string) => {
     if (!text.trim() || isSending || isNaN(conversationId)) return;

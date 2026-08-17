@@ -20,4 +20,4 @@ export const openrouter = new OpenAI({
 // openrouter/free routes randomly to content-safety classifiers and code models.
 // tencent/hy3:free is a reliable free general-purpose chat model on OpenRouter:
 // clean prose, no markdown artifacts, correct language mirroring, low latency.
-export const CHAT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free";
+export const CHAT_MODEL = "openai/gpt-oss-20b:free";
