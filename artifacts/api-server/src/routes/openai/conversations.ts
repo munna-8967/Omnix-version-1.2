@@ -13,7 +13,12 @@ SendOpenaiMessageBody,
 SendOpenaiVoiceMessageParams,
 SendOpenaiVoiceMessageBody,
 } from "@workspace/api-zod";
-import { openrouter, CHAT_MODEL } from "../../lib/openrouter";
+import {
+  openrouter,
+  CHAT_MODELS,
+  getOpenRouterErrorStatus,
+  isRetryableOpenRouterError,
+} from "../../lib/openrouter";
 import { voiceChatStream, ensureCompatibleFormat } from "@workspace/integrations-openai-ai-server/audio";
 import { logger } from "../../lib/logger";
 
@@ -152,37 +157,70 @@ res.setHeader("Cache-Control", "no-cache");
 res.setHeader("Connection", "keep-alive");
 
 let fullResponse = "";
-try {
-const stream = await openrouter.chat.completions.create({
-model: CHAT_MODEL,
-max_tokens: 4096,
-messages: chatMessages,
-stream: true,
-});
+let responseCompleted = false;
+
+for (let modelIndex = 0; modelIndex < CHAT_MODELS.length; modelIndex += 1) {
+  const model = CHAT_MODELS[modelIndex];
+  let modelStreamedContent = false;
+
+  try {
+    const stream = await openrouter.chat.completions.create({
+      model,
+      max_tokens: 4096,
+      messages: chatMessages,
+      stream: true,
+    });
 
     for await (const chunk of stream) {
       const content = chunk.choices[0]?.delta?.content;
       if (content) {
+        modelStreamedContent = true;
         fullResponse += content;
         res.write(`data: ${JSON.stringify({ content })}\n\n`);
       }
     }
 
-try {
-  await db.insert(messages).values({
-    conversationId: id,
-    role: "assistant",
-    content: fullResponse,
-  });
-} catch (dbErr) {
-  logger.error(
-    { err: dbErr, conversationId: id },
-    "Failed to save assistant message",
-  );
+    if (!modelStreamedContent) {
+      logger.error(
+        { conversationId: id, model, nextModel: CHAT_MODELS[modelIndex + 1] },
+        "OpenRouter model returned no useful content",
+      );
+      continue;
+    }
+
+    responseCompleted = true;
+    break;
+  } catch (err) {
+    const retryable = !modelStreamedContent && isRetryableOpenRouterError(err);
+    logger.error(
+      {
+        err,
+        conversationId: id,
+        model,
+        status: getOpenRouterErrorStatus(err),
+        nextModel: retryable ? CHAT_MODELS[modelIndex + 1] : undefined,
+      },
+      "OpenRouter model attempt failed",
+    );
+
+    if (!retryable) break;
+  }
 }
 
-} catch (err) {
-  logger.error({ err }, "AI streaming error");
+if (responseCompleted) {
+  try {
+    await db.insert(messages).values({
+      conversationId: id,
+      role: "assistant",
+      content: fullResponse,
+    });
+  } catch (dbErr) {
+    logger.error(
+      { err: dbErr, conversationId: id },
+      "Failed to save assistant message",
+    );
+  }
+} else {
   res.write(
     `data: ${JSON.stringify({ error: "AI request failed" })}\n\n`,
   );

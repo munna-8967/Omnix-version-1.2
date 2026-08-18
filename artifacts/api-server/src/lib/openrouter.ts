@@ -17,7 +17,40 @@ export const openrouter = new OpenAI({
   },
 });
 
-// openrouter/free routes randomly to content-safety classifiers and code models.
-// tencent/hy3:free is a reliable free general-purpose chat model on OpenRouter:
-// clean prose, no markdown artifacts, correct language mirroring, low latency.
 export const CHAT_MODEL = "openai/gpt-oss-20b:free";
+export const CHAT_FALLBACK_MODELS = [
+  "nvidia/nemotron-3-super-120b-a12b:free",
+  "google/gemma-4-31b-it:free",
+] as const;
+export const CHAT_MODELS = [CHAT_MODEL, ...CHAT_FALLBACK_MODELS] as const;
+
+const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504]);
+
+function getOpenRouterErrorField(error: unknown, field: string): string {
+  if (typeof error !== "object" || error === null) return "";
+  const value = (error as Record<string, unknown>)[field];
+  return typeof value === "string" ? value : "";
+}
+
+export function getOpenRouterErrorStatus(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  const status = (error as Record<string, unknown>).status;
+  return typeof status === "number" ? status : undefined;
+}
+
+export function isRetryableOpenRouterError(error: unknown): boolean {
+  const status = getOpenRouterErrorStatus(error);
+  if (status !== undefined && RETRYABLE_STATUS_CODES.has(status)) return true;
+
+  const message =
+    error instanceof Error ? error.message : getOpenRouterErrorField(error, "message");
+  const details = [
+    message,
+    getOpenRouterErrorField(error, "code"),
+    getOpenRouterErrorField(error, "type"),
+  ].join(" ");
+
+  return /(?:timeout|timed out|rate.?limit|temporar|unavailable|upstream|resource.?exhausted|overloaded|capacity|gateway|econnreset|econnrefused|socket|network)/i.test(
+    details,
+  );
+}
