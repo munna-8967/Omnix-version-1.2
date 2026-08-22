@@ -106,10 +106,15 @@ res.json(msgs.map((m) => ({ id: m.id, conversationId: m.conversationId, role: m.
 });
 
 router.post("/conversations/:id/messages", requireAuth(), async (req, res) => {
-const userId = getAuth(req).userId!;
-const { id } = SendOpenaiMessageParams.parse({ id: Number(req.params.id) });
-const body = SendOpenaiMessageBody.parse(req.body);
+  console.log("🔥🔥🔥 OMNIX ROUTE REACHED 🔥🔥🔥");
+const requestStart = Date.now();
+console.log("[OMNIX TIMING] 1. Request received");
 
+  const userId = getAuth(req).userId!;
+  const { id } = SendOpenaiMessageParams.parse({
+    id: Number(req.params.id),
+  });
+  const body = SendOpenaiMessageBody.parse(req.body);
 let conv: typeof conversations.$inferSelect | undefined;
 let history: typeof messages.$inferSelect[] = [];
 let userSettings: typeof userSettingsTable.$inferSelect | undefined;
@@ -128,6 +133,12 @@ history = await db
   .from(messages)
   .where(eq(messages.conversationId, id))
   .orderBy(messages.createdAt);
+
+  console.log(
+  "[OMNIX TIMING] 2. DB/history finished:",
+  Date.now() - requestStart,
+  "ms"
+);
 
 await db.insert(messages).values({ conversationId: id, role: "user", content: body.content });
 
@@ -164,21 +175,38 @@ for (let modelIndex = 0; modelIndex < CHAT_MODELS.length; modelIndex += 1) {
   let modelStreamedContent = false;
 
   try {
-    const stream = await openrouter.chat.completions.create({
-      model,
-      max_tokens: 4096,
-      messages: chatMessages,
-      stream: true,
-    });
+  const aiStart = Date.now();
 
-    for await (const chunk of stream) {
-      const content = chunk.choices[0]?.delta?.content;
-      if (content) {
-        modelStreamedContent = true;
-        fullResponse += content;
-        res.write(`data: ${JSON.stringify({ content })}\n\n`);
-      }
-    }
+  console.log("[OMNIX TIMING] 3. OpenRouter request started");
+
+  const stream = await openrouter.chat.completions.create({
+    model,
+    max_tokens: 4096,
+    messages: chatMessages,
+    stream: true,
+  });
+
+    let firstChunkReceived = false;
+
+for await (const chunk of stream) {
+  if (!firstChunkReceived) {
+    firstChunkReceived = true;
+
+    console.log(
+      "[OMNIX TIMING] 4. First model chunk:",
+      Date.now() - aiStart,
+      "ms"
+    );
+  }
+
+  const content = chunk.choices[0]?.delta?.content;
+
+  if (content) {
+    modelStreamedContent = true;
+    fullResponse += content;
+    res.write(`data: ${JSON.stringify({ content })}\n\n`);
+  }
+}
 
     if (!modelStreamedContent) {
       logger.error(

@@ -13,11 +13,11 @@ export const openrouter = new OpenAI({
   baseURL: "https://openrouter.ai/api/v1",
   defaultHeaders: {
     "HTTP-Referer": "https://omnix.app",
-    "X-Title": "OMNINOVAX",
+    "X-Title": "OMNIX",
   },
 });
 
-export const CHAT_MODEL = "openai/gpt-oss-20b:free";
+export const CHAT_MODEL = "nvidia/nemotron-3.5-lightning:free";
 export const CHAT_FALLBACK_MODELS = [
   "nvidia/nemotron-3-super-120b-a12b:free",
   "google/gemma-4-31b-it:free",
