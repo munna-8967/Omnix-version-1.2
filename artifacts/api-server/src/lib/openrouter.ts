@@ -17,7 +17,7 @@ export const openrouter = new OpenAI({
   },
 });
 
-export const CHAT_MODEL = "nvidia/nemotron-3.5-lightning:free";
+ const CHAT_MODEL = "nvidia/nemotron-3.5-lightning:free";
 export const CHAT_FALLBACK_MODELS = [
   "nvidia/nemotron-3-super-120b-a12b:free",
   "google/gemma-4-31b-it:free",
@@ -31,6 +31,7 @@ function getOpenRouterErrorField(error: unknown, field: string): string {
   const value = (error as Record<string, unknown>)[field];
   return typeof value === "string" ? value : "";
 }
+
 
 export function getOpenRouterErrorStatus(error: unknown): number | undefined {
   if (typeof error !== "object" || error === null) return undefined;

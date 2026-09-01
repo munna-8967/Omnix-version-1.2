@@ -272,8 +272,10 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="flex items-center gap-4 px-6 py-4 border-b border-border/40 backdrop-blur-sm"
-        style={{ background: "rgba(6,3,18,0.8)" }}>
+<div
+  className="flex items-center gap-2 sm:gap-4 px-3 sm:px-6 py-3 sm:py-4 border-b border-border/40 backdrop-blur-sm min-w-0"
+  style={{ background: "rgba(6,3,18,0.8)" }}
+>
         <Link href="/chat">
           <button className="w-8 h-8 rounded-xl flex items-center justify-center border border-border/40 hover:border-primary/40 text-muted-foreground hover:text-foreground transition-all">
             <ArrowLeft className="w-4 h-4" />
