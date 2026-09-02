@@ -108,6 +108,7 @@ res.json(msgs.map((m) => ({ id: m.id, conversationId: m.conversationId, role: m.
 router.post("/conversations/:id/messages", requireAuth(), async (req, res) => {
   console.log("🔥🔥🔥 OMNIX ROUTE REACHED 🔥🔥🔥");
 const requestStart = Date.now();
+const currentTimestamp = new Date().toISOString();
 console.log("[OMNIX TIMING] 1. Request received");
 
   const userId = getAuth(req).userId!;
@@ -155,12 +156,20 @@ return;
 const personality = userSettings?.personality ?? "omni";
 const customPersonality = userSettings?.customPersonality ?? null;
 const userName = userSettings?.userName ?? null;
-const systemPrompt = getSystemPrompt(personality, customPersonality, userName);
+const systemPrompt = getSystemPrompt(
+  currentTimestamp,
+  userName ?? undefined,
+  personality,
+  customPersonality ?? undefined,
+);
 
 const chatMessages: { role: "system" | "user" | "assistant"; content: string }[] = [
 { role: "system", content: systemPrompt },
-...history.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
-{ role: "user", content: body.content },
+...history.map((m) => ({
+  role: m.role as "user" | "assistant",
+  content: `[Sent at: ${m.createdAt.toISOString()}]\n${m.content}`,
+})),
+{ role: "user", content: `[Sent at: ${currentTimestamp}]\n${body.content}` },
 ];
 
 res.setHeader("Content-Type", "text/event-stream");
