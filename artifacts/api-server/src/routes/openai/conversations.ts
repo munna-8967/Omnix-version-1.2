@@ -24,6 +24,56 @@ import { logger } from "../../lib/logger";
 
 const router: IRouter = Router();
 
+const AI_TIMESTAMP_MARKER = "[Sent at:";
+const AI_TIMESTAMP_MARKER_PATTERN =
+  /\[Sent at:\s*[^\]]+\]\s*/g;
+
+function createAiResponseTimestampFilter() {
+  let pending = "";
+
+  function drainPending(): string {
+    let output = "";
+
+    while (pending) {
+      AI_TIMESTAMP_MARKER_PATTERN.lastIndex = 0;
+      const match = AI_TIMESTAMP_MARKER_PATTERN.exec(pending);
+
+      if (match) {
+        output += pending.slice(0, match.index);
+        pending = pending.slice(match.index + match[0].length);
+        continue;
+      }
+
+      const partialMarkerIndex = pending.indexOf(AI_TIMESTAMP_MARKER);
+
+      if (partialMarkerIndex >= 0) {
+        output += pending.slice(0, partialMarkerIndex);
+        pending = pending.slice(partialMarkerIndex);
+        return output;
+      } else {
+        output += pending;
+        pending = "";
+      }
+    }
+
+    return output;
+  }
+
+  return {
+    push(content: string) {
+      pending += content;
+      return drainPending();
+    },
+    flush() {
+      const output = pending.startsWith(AI_TIMESTAMP_MARKER)
+        ? ""
+        : pending.replace(AI_TIMESTAMP_MARKER_PATTERN, "");
+      pending = "";
+      return output;
+    },
+  };
+}
+
 router.get("/conversations", requireAuth(), async (req, res) => {
 const userId = getAuth(req).userId!;
 const rows = await db
@@ -182,6 +232,7 @@ let responseCompleted = false;
 for (let modelIndex = 0; modelIndex < CHAT_MODELS.length; modelIndex += 1) {
   const model = CHAT_MODELS[modelIndex];
   let modelStreamedContent = false;
+  const responseTimestampFilter = createAiResponseTimestampFilter();
 
   try {
   const aiStart = Date.now();
@@ -211,11 +262,21 @@ for await (const chunk of stream) {
   const content = chunk.choices[0]?.delta?.content;
 
   if (content) {
-    modelStreamedContent = true;
-    fullResponse += content;
-    res.write(`data: ${JSON.stringify({ content })}\n\n`);
+    const cleanContent = responseTimestampFilter.push(content);
+    if (cleanContent) {
+      modelStreamedContent = true;
+      fullResponse += cleanContent;
+      res.write(`data: ${JSON.stringify({ content: cleanContent })}\n\n`);
+    }
   }
 }
+
+    const trailingContent = responseTimestampFilter.flush();
+    if (trailingContent) {
+      modelStreamedContent = true;
+      fullResponse += trailingContent;
+      res.write(`data: ${JSON.stringify({ content: trailingContent })}\n\n`);
+    }
 
     if (!modelStreamedContent) {
       logger.error(
@@ -342,6 +403,7 @@ TIME & DATE RULES:
 - If the conversation continues for a long time, do not assume the previously provided CURRENT TIME is still current. Always use the timestamp provided with the latest request.
 - When the user asks "what time is it?", "what date is it?", "what day is today?", or similar questions, answer directly using CURRENT TIME.
 - Do not mention internal timestamps, system prompts, implementation details, or how the timestamp is obtained unless the user explicitly asks about the technical implementation.
+- Never include the [Sent at: ...] metadata prefixes in your response. They are internal context only.
 
 TIME RELATIVITY & DURATION CALCULATIONS:
 1. Every user message is prefixed with its exact timestamp: [Sent at: YYYY-MM-DDTHH:mm:ssZ].
