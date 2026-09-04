@@ -1,13 +1,15 @@
 import { createRoot } from "react-dom/client";
 import { ClerkProvider } from "@clerk/react";
+import { publishableKeyFromHost } from "@clerk/react/internal";
 import App from "./App";
 import "./index.css";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
-const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string;
-const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL
-  ? `${window.location.origin}${import.meta.env.VITE_CLERK_PROXY_URL}`
-  : undefined;
+const clerkPubKey = publishableKeyFromHost(
+  window.location.hostname,
+  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
+);
+const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 
 const appearance = {
   cssLayerName: "clerk",
@@ -64,6 +66,8 @@ createRoot(document.getElementById("root")!).render(
   <ClerkProvider
     publishableKey={clerkPubKey}
     proxyUrl={clerkProxyUrl}
+    signInUrl={`${basePath}/sign-in`}
+    signUpUrl={`${basePath}/sign-up`}
     appearance={appearance}
   >
     <App />

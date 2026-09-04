@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { SignInButton, SignUpButton } from "@clerk/react";
+import { Link } from "wouter";
 import { Sparkles, Mic, Zap, Brain, Shield, Star, ArrowRight } from "lucide-react";
 
 const capabilities = [
@@ -47,17 +47,19 @@ export default function LandingPage() {
           <span className="text-lg font-bold gradient-text tracking-wide">OMNINOVAX</span>
         </div>
         <div className="flex items-center gap-3">
-          <SignInButton mode="modal">
-            <button className="text-sm text-muted-foreground hover:text-foreground transition-colors px-4 py-2 rounded-lg">
-              Sign In
-            </button>
-          </SignInButton>
-          <SignUpButton mode="modal">
-            <button className="text-sm font-semibold px-5 py-2.5 rounded-xl transition-all"
-              style={{ background: "linear-gradient(135deg, #7c3aed, #2563eb)", color: "#fff", boxShadow: "0 0 16px rgba(124,58,237,0.4)" }}>
-              Get Started Free
-            </button>
-          </SignUpButton>
+          <Link
+            href="/sign-in"
+            className="text-sm text-muted-foreground hover:text-foreground transition-colors px-4 py-2 rounded-lg"
+          >
+            Sign In
+          </Link>
+          <Link
+            href="/sign-up"
+            className="text-sm font-semibold px-5 py-2.5 rounded-xl transition-all"
+            style={{ background: "linear-gradient(135deg, #7c3aed, #2563eb)", color: "#fff", boxShadow: "0 0 16px rgba(124,58,237,0.4)" }}
+          >
+            Get Started Free
+          </Link>
         </div>
       </header>
 
@@ -98,19 +100,21 @@ export default function LandingPage() {
         </div>
 
         <div className="flex items-center justify-center gap-4 flex-wrap">
-          <SignUpButton mode="modal">
-            <button className="flex items-center gap-2 text-base font-bold px-8 py-4 rounded-2xl transition-all hover:scale-105"
-              style={{ background: "linear-gradient(135deg, #7c3aed, #2563eb)", color: "#fff", boxShadow: "0 0 24px rgba(124,58,237,0.5)" }}>
-              <Mic className="w-5 h-5" />
-              Start with Hey Omni
-            </button>
-          </SignUpButton>
-          <SignInButton mode="modal">
-            <button className="flex items-center gap-2 text-base px-8 py-4 rounded-2xl border border-border/50 hover:border-primary/40 transition-all text-muted-foreground hover:text-foreground">
-              Sign In
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </SignInButton>
+          <Link
+            href="/sign-up"
+            className="flex items-center gap-2 text-base font-bold px-8 py-4 rounded-2xl transition-all hover:scale-105"
+            style={{ background: "linear-gradient(135deg, #7c3aed, #2563eb)", color: "#fff", boxShadow: "0 0 24px rgba(124,58,237,0.5)" }}
+          >
+            <Mic className="w-5 h-5" />
+            Start with Hey Omni
+          </Link>
+          <Link
+            href="/sign-in"
+            className="flex items-center gap-2 text-base px-8 py-4 rounded-2xl border border-border/50 hover:border-primary/40 transition-all text-muted-foreground hover:text-foreground"
+          >
+            Sign In
+            <ArrowRight className="w-4 h-4" />
+          </Link>
         </div>
       </section>
 
@@ -136,12 +140,13 @@ export default function LandingPage() {
         <div className="omni-card rounded-3xl p-10" style={{ boxShadow: "0 0 40px rgba(124,58,237,0.15)" }}>
           <h2 className="text-3xl font-black mb-3 gradient-text">Ready to say Hey Omni?</h2>
           <p className="text-muted-foreground mb-8 text-sm">Experience the future of personal AI. Free forever.</p>
-          <SignUpButton mode="modal">
-            <button className="flex items-center gap-2 mx-auto text-sm font-bold px-8 py-4 rounded-2xl hover:scale-105 transition-transform"
-              style={{ background: "linear-gradient(135deg, #7c3aed, #2563eb)", color: "#fff", boxShadow: "0 0 20px rgba(124,58,237,0.4)" }}>
-              Create Free Account <ArrowRight className="w-4 h-4" />
-            </button>
-          </SignUpButton>
+          <Link
+            href="/sign-up"
+            className="flex items-center gap-2 mx-auto text-sm font-bold px-8 py-4 rounded-2xl hover:scale-105 transition-transform"
+            style={{ background: "linear-gradient(135deg, #7c3aed, #2563eb)", color: "#fff", boxShadow: "0 0 20px rgba(124,58,237,0.4)" }}
+          >
+            Create Free Account <ArrowRight className="w-4 h-4" />
+          </Link>
         </div>
       </section>
 

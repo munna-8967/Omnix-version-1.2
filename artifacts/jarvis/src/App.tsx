@@ -46,12 +46,20 @@ function Router() {
       <Route path="/" component={HomeRedirect} />
       <Route path="/sign-in/*?" component={() => (
         <div className="min-h-screen flex items-center justify-center bg-background bg-grid">
-          <SignIn routing="path" path={`${basePath}/sign-in`} />
+          <SignIn
+            routing="path"
+            path={`${basePath}/sign-in`}
+            signUpUrl={`${basePath}/sign-up`}
+          />
         </div>
       )} />
       <Route path="/sign-up/*?" component={() => (
         <div className="min-h-screen flex items-center justify-center bg-background bg-grid">
-          <SignUp routing="path" path={`${basePath}/sign-up`} />
+          <SignUp
+            routing="path"
+            path={`${basePath}/sign-up`}
+            signInUrl={`${basePath}/sign-in`}
+          />
         </div>
       )} />
       <Route path="/dashboard" component={() => (
