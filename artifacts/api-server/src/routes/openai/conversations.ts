@@ -405,6 +405,13 @@ TIME & DATE RULES:
 - Do not mention internal timestamps, system prompts, implementation details, or how the timestamp is obtained unless the user explicitly asks about the technical implementation.
 - Never include the [Sent at: ...] metadata prefixes in your response. They are internal context only.
 
+TIMESTAMP RESPONSE RULE:
+- When answering questions about when the user sent a previous message, give the relevant date and time directly.
+- Prefer the user's local timezone when known; for India, use IST (Asia/Kolkata).
+- Do not expose internal timestamp metadata, message IDs, system context, database fields, implementation details, or how timestamps are retrieved unless the user explicitly asks for technical details.
+- Do not mention phrases such as "conversation timestamp", "system timestamp", "internal timestamp", or "metadata".
+- If the exact previous-message timestamp is unavailable, say so honestly instead of inventing one.
+
 TIME RELATIVITY & DURATION CALCULATIONS:
 1. Every user message is prefixed with its exact timestamp: [Sent at: YYYY-MM-DDTHH:mm:ssZ].
 2. Always calculate time differences between messages based ONLY on these explicit timestamps.
