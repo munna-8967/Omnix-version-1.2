@@ -19,14 +19,13 @@ export default function FloatingAssistant() {
       <WakeWordOverlay open={wakeOpen} onClose={() => setWakeOpen(false)} />
 
       {/* Floating container */}
-      <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
+      <div className="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end gap-3">
         {/* Quick links — visible when expanded */}
         {expanded && (
           <div className="flex flex-col gap-2 items-end animate-slide-up">
             {quickLinks.map(({ icon: Icon, label, href }) => (
               <Link key={href} href={href} onClick={() => setExpanded(false)}>
-                <div className="flex items-center gap-2 px-4 py-2.5 rounded-2xl cursor-pointer transition-all hover:scale-105"
-                  style={{ background: "rgba(8,4,24,0.92)", border: "1px solid rgba(124,58,237,0.3)", backdropFilter: "blur(12px)", boxShadow: "0 0 16px rgba(124,58,237,0.2)" }}>
+                <div className="omni-surface flex items-center gap-2 px-4 py-2.5 rounded-2xl cursor-pointer transition-transform hover:-translate-y-0.5">
                   <Icon className="w-4 h-4 text-primary" />
                   <span className="text-sm font-medium text-foreground/90 whitespace-nowrap">{label}</span>
                 </div>
@@ -34,10 +33,9 @@ export default function FloatingAssistant() {
             ))}
 
             {/* Wake word button inside expanded */}
-            <button
+              <button
               onClick={() => { setExpanded(false); setWakeOpen(true); }}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl transition-all hover:scale-105"
-              style={{ background: "rgba(124,58,237,0.2)", border: "1px solid rgba(124,58,237,0.5)", backdropFilter: "blur(12px)" }}
+                className="omni-surface flex items-center gap-2 px-4 py-2.5 rounded-2xl transition-transform hover:-translate-y-0.5 text-primary"
             >
               <Mic className="w-4 h-4 text-primary" />
               <span className="text-sm font-semibold text-primary whitespace-nowrap">Hey Omni</span>
@@ -50,22 +48,17 @@ export default function FloatingAssistant() {
           {/* Pulse rings */}
           {!expanded && (
             <>
-              <div className="absolute -inset-3 rounded-full border border-primary/15 animate-ping" style={{ animationDuration: "2.5s" }} />
-              <div className="absolute -inset-6 rounded-full border border-primary/07 animate-ping" style={{ animationDuration: "3.5s", animationDelay: "0.5s" }} />
+              <div className="absolute -inset-2 rounded-full border border-primary/20 animate-ping" style={{ animationDuration: "3.5s" }} />
             </>
           )}
 
           <button
             onClick={() => setExpanded((e) => !e)}
-            className="w-16 h-16 rounded-full flex items-center justify-center transition-all hover:scale-110 active:scale-95"
+            className="w-14 h-14 rounded-2xl flex items-center justify-center transition-transform hover:-translate-y-0.5 active:scale-95 bg-primary text-primary-foreground border border-primary/60"
+            aria-label={expanded ? "Close assistant menu" : "Open assistant menu"}
             style={{
-              background: expanded
-                ? "rgba(8,4,24,0.95)"
-                : "radial-gradient(circle, #7c3aed 0%, #2563eb 100%)",
-              border: "1px solid rgba(124,58,237,0.6)",
-              boxShadow: expanded
-                ? "0 0 20px rgba(124,58,237,0.3)"
-                : "0 0 30px rgba(124,58,237,0.6), 0 0 60px rgba(124,58,237,0.25)",
+              background: expanded ? "hsl(var(--card))" : undefined,
+              color: expanded ? "hsl(var(--primary))" : undefined,
             }}
           >
             {expanded

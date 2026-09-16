@@ -270,251 +270,111 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
   const title = conversation?.title ?? `Conversation #${id}`;
 
   return (
-    <div className="h-full flex flex-col">
-      {/* Header */}
-<div
-  className="flex items-center gap-2 sm:gap-4 px-3 sm:px-6 py-3 sm:py-4 border-b border-border/40 backdrop-blur-sm min-w-0"
-  style={{ background: "rgba(6,3,18,0.8)" }}
->
-        <Link href="/chat">
-          <button className="w-8 h-8 rounded-xl flex items-center justify-center border border-border/40 hover:border-primary/40 text-muted-foreground hover:text-foreground transition-all">
-            <ArrowLeft className="w-4 h-4" />
-          </button>
+    <div className="h-[calc(100dvh-4rem)] md:h-full flex flex-col bg-background">
+      <header className="flex items-center gap-3 px-4 sm:px-7 py-3 border-b border-border/70 bg-card/80 backdrop-blur-xl min-w-0">
+        <Link href="/chat" className="w-9 h-9 rounded-xl flex items-center justify-center border border-border hover:border-primary/50 text-muted-foreground hover:text-foreground transition-colors" aria-label="Back to conversations">
+          <ArrowLeft className="w-4 h-4" />
         </Link>
         <div className="flex items-center gap-3 flex-1 min-w-0">
-          <div className="relative">
-            <div className="w-9 h-9 rounded-full flex items-center justify-center"
-              style={{ background: "radial-gradient(circle, rgba(124,58,237,0.3) 0%, rgba(37,99,235,0.15) 100%)", border: "1px solid rgba(124,58,237,0.4)" }}>
-              <Sparkles className="w-4 h-4 text-primary" />
-            </div>
-            <div className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-background" />
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-primary/10 border border-primary/30 shrink-0">
+            <Sparkles className="w-4 h-4 text-primary" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-sm font-semibold text-foreground truncate max-w-sm">{title}</h1>
-            <p className="text-[10px] text-primary/60 tracking-wider">Omni · Online</p>
+            <h1 className="text-sm font-semibold text-foreground truncate max-w-[min(48vw,28rem)]">{title}</h1>
+            <p className="text-[11px] text-muted-foreground">Omni is ready</p>
           </div>
         </div>
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            onClick={() => setVoiceMode((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all border"
-            style={{
-              background: voiceMode ? "rgba(124,58,237,0.2)" : "transparent",
-              borderColor: voiceMode ? "rgba(124,58,237,0.5)" : "rgba(255,255,255,0.1)",
-              color: voiceMode ? "#a78bfa" : "rgba(255,255,255,0.4)",
-            }}
-          >
-            <Volume2 className="w-3.5 h-3.5" />
-            Voice Mode
-          </button>
-          <div className="flex items-center gap-1.5">
-            <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-            <span className="text-[10px] text-muted-foreground tracking-widest uppercase">Active</span>
-          </div>
-        </div>
-      </div>
+        <button type="button" onClick={() => setVoiceMode((v) => !v)} className={cn("flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors border", voiceMode ? "bg-primary/10 border-primary/40 text-primary" : "border-border text-muted-foreground hover:text-foreground")} aria-pressed={voiceMode}>
+          <Volume2 className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Voice mode</span>
+        </button>
+      </header>
 
-      {/* Messages */}
-      <div
-        ref={messagesContainerRef}
-        onScroll={handleMessagesScroll}
-        className="relative flex-1 overflow-y-auto px-6 py-6 space-y-5"
-      >
-        {isLoading ? (
-          <div className="flex items-center justify-center h-full">
-            <div className="w-8 h-8 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
-          </div>
-        ) : allMessages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-center">
-            {/* Empty state orb */}
-            <div className="relative w-24 h-24 mb-6">
-              <div className="absolute inset-0 rounded-full"
-                style={{ background: "radial-gradient(circle, rgba(124,58,237,0.25) 0%, rgba(37,99,235,0.1) 60%, transparent 80%)", animation: "omni-pulse 2.5s ease-in-out infinite" }} />
-              <div className="absolute inset-3 rounded-full border border-primary/20" style={{ animation: "omni-ring 10s linear infinite" }} />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <Sparkles className="w-8 h-8 text-primary/50" style={{ filter: "drop-shadow(0 0 8px rgba(124,58,237,0.6))" }} />
-              </div>
+      <div ref={messagesContainerRef} onScroll={handleMessagesScroll} className="relative flex-1 overflow-y-auto px-4 sm:px-8 py-6 sm:py-8" aria-live="polite">
+        <div className="max-w-3xl mx-auto space-y-6">
+          {isLoading ? (
+            <div className="space-y-4 max-w-xl">
+              <div className="h-5 w-24 rounded bg-muted animate-pulse" />
+              <div className="h-16 w-3/4 rounded-2xl bg-muted animate-pulse" />
+              <div className="h-12 w-1/2 ml-auto rounded-2xl bg-muted animate-pulse" />
             </div>
-            <p className="text-lg font-semibold gradient-text mb-1">Hey {firstName}!</p>
-            <p className="text-muted-foreground text-sm mb-1">Omni is ready to help.</p>
-            <p className="text-muted-foreground/50 text-xs">Type a message or tap the mic to speak.</p>
-          </div>
-        ) : (
-          <AnimatePresence initial={false}>
-            {allMessages.map((msg, i) => {
-              const key = (msg as { id?: string }).id ?? `streamed-${i}`;
-              const isUser = msg.role === "user";
-              const isStreaming = (msg as StreamedMessage).streaming;
-              return (
-                <motion.div
-                  key={key}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className={cn("flex", isUser ? "justify-end" : "justify-start")}
-                >
-                  <div className={cn("max-w-[78%] relative group", isUser ? "ml-16" : "mr-16")}>
-                    {!isUser && (
-                      <div className="flex items-center gap-2 mb-2">
-                        <div className="w-5 h-5 rounded-full flex items-center justify-center"
-                          style={{ background: "rgba(124,58,237,0.2)", border: "1px solid rgba(124,58,237,0.4)" }}>
-                          <Sparkles className="w-2.5 h-2.5 text-primary" />
+          ) : allMessages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center min-h-[55vh] text-center">
+              <div className="w-20 h-20 rounded-3xl bg-primary/10 border border-primary/25 flex items-center justify-center mb-6">
+                <Sparkles className="w-8 h-8 text-primary" />
+              </div>
+              <p className="text-xl font-semibold text-foreground mb-2">Hey {firstName}</p>
+              <p className="text-muted-foreground text-sm">What would make today feel a little lighter?</p>
+              <p className="text-muted-foreground/60 text-xs mt-2">Write a message or switch to voice mode.</p>
+            </div>
+          ) : (
+            <AnimatePresence initial={false}>
+              {allMessages.map((msg, i) => {
+                const key = (msg as { id?: string }).id ?? `streamed-${i}`;
+                const isUser = msg.role === "user";
+                const isStreaming = (msg as StreamedMessage).streaming;
+                const previous = allMessages[i - 1];
+                const showAssistantMeta = !isUser && (!previous || previous.role !== "assistant");
+                return (
+                  <motion.div key={key} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className={cn("flex", isUser ? "justify-end" : "justify-start")}>
+                    <div className={cn("max-w-[88%] sm:max-w-[76%] relative group", isUser ? "ml-10 sm:ml-16" : "mr-10 sm:mr-16")}>
+                      {(isUser || showAssistantMeta) && (
+                        <div className={cn("flex items-center gap-2 mb-1.5", isUser && "justify-end")}>
+                          {!isUser && <div className="w-5 h-5 rounded-md flex items-center justify-center bg-primary/10 border border-primary/25"><Sparkles className="w-2.5 h-2.5 text-primary" /></div>}
+                          <span className="text-[10px] text-muted-foreground">{isUser ? firstName : "Omni"}</span>
+                          {!isUser && (msg as StreamedMessage).isVoice && <span className="text-[10px] text-primary/70 flex items-center gap-1"><Volume2 className="w-2.5 h-2.5" /> Voice</span>}
                         </div>
-                        <span className="text-[10px] text-primary/60 tracking-widest uppercase">Omni</span>
-                        {(msg as StreamedMessage).isVoice && (
-                          <span className="text-[10px] text-primary/40 flex items-center gap-1">
-                            <Volume2 className="w-2.5 h-2.5" /> Voice
-                          </span>
-                        )}
+                      )}
+                      <div className={cn("omni-message px-4 py-3.5 rounded-2xl text-sm leading-relaxed", isUser ? "omni-message-user rounded-tr-md" : "rounded-tl-md")}>
+                        {msg.content ? <p className="whitespace-pre-wrap">{msg.content}</p> : isStreaming ? <div className="flex gap-1.5 py-1"><span className="typing-dot" /><span className="typing-dot" /><span className="typing-dot" /></div> : null}
                       </div>
-                    )}
-                    {isUser && (
-                      <p className="text-[10px] text-muted-foreground/50 text-right mb-1.5 tracking-wider uppercase">{firstName}</p>
-                    )}
-                    <div className={cn(
-                      "px-4 py-3 rounded-2xl text-sm leading-relaxed",
-                      isUser
-                        ? "text-foreground/90 rounded-tr-md"
-                        : "text-foreground rounded-tl-md"
-                    )} style={isUser
-                      ? { background: "rgba(124,58,237,0.2)", border: "1px solid rgba(124,58,237,0.3)" }
-                      : { background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }
-                    }>
-                      {msg.content ? (
-                        <p className="whitespace-pre-wrap">{msg.content}</p>
-                      ) : isStreaming ? (
-                        <div className="flex gap-1.5 py-1">
-                          <span className="typing-dot" /><span className="typing-dot" /><span className="typing-dot" />
-                        </div>
-                      ) : null}
+                      {!isStreaming && msg.content && (
+                        <button type="button" onClick={() => copyMessage(msg.content, key)} className="absolute -bottom-6 right-0 text-muted-foreground/50 hover:text-primary transition-colors p-1" aria-label="Copy message">
+                          {copiedId === key ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        </button>
+                      )}
                     </div>
-                    {!isStreaming && msg.content && (
-                      <button
-                        onClick={() => copyMessage(msg.content, key)}
-                        className="absolute -bottom-5 right-0 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground/40 hover:text-muted-foreground"
-                      >
-                        {copiedId === key ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      </button>
-                    )}
-                  </div>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
-        )}
-        {showJumpToLatest && (
-          <button
-            type="button"
-            onClick={jumpToLatest}
-            className="absolute bottom-4 right-4 rounded-full border border-primary/40 bg-background/90 px-3 py-1.5 text-xs text-primary shadow-lg backdrop-blur-sm transition-colors hover:bg-primary/10"
-            aria-label="Jump to latest message"
-          >
-            Jump to Latest
-          </button>
-        )}
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          )}
+        </div>
+        {showJumpToLatest && <button type="button" onClick={jumpToLatest} className="absolute bottom-4 right-4 rounded-full border border-primary/40 bg-card px-3 py-1.5 text-xs text-primary transition-colors hover:bg-primary/10" aria-label="Jump to latest message">Jump to latest</button>}
       </div>
 
-      {/* Voice recording overlay */}
       {isRecording && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none"
-          style={{ background: "rgba(3,1,15,0.5)", backdropFilter: "blur(4px)" }}>
+        <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none bg-background/75 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-4 pointer-events-auto">
-            <div className="relative">
-              <div className="w-24 h-24 rounded-full flex items-center justify-center"
-                style={{ background: "radial-gradient(circle, rgba(239,68,68,0.4) 0%, rgba(239,68,68,0.1) 70%)", border: "1px solid rgba(239,68,68,0.5)", animation: "omni-pulse 1s ease-in-out infinite" }}>
-                <Mic className="w-10 h-10 text-red-400" />
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 h-6">
-              {Array.from({ length: 9 }).map((_, i) => (
-                <div key={i} className="w-1 rounded-full bg-red-400 wave-bar"
-                  style={{ height: "100%", "--dur": `${0.5 + i * 0.08}s` } as React.CSSProperties} />
-              ))}
-            </div>
-            <p className="text-sm font-semibold text-red-300">Listening...</p>
-            <button
-              onClick={() => toggleRecording()}
-              className="px-5 py-2 rounded-xl border border-red-500/40 text-red-400 text-sm hover:bg-red-500/10 transition-all"
-            >
-              Tap to stop
-            </button>
+            <div className="w-24 h-24 rounded-3xl flex items-center justify-center bg-destructive/10 border border-destructive/40 animate-omni-pulse"><Mic className="w-10 h-10 text-destructive" /></div>
+            <div className="flex items-center gap-1.5 h-6">{Array.from({ length: 9 }).map((_, i) => <div key={i} className="w-1 rounded-full bg-destructive wave-bar" style={{ height: "100%", "--dur": `${0.5 + i * 0.08}s` } as React.CSSProperties} />)}</div>
+            <p className="text-sm font-semibold text-destructive">Listening</p>
+            <button type="button" onClick={() => toggleRecording()} className="px-5 py-2 rounded-xl border border-destructive/40 text-destructive text-sm hover:bg-destructive/10 transition-colors">Tap to stop</button>
           </div>
         </div>
       )}
 
-      {/* Input area */}
-      <div className="relative px-6 py-4 border-t border-border/40" style={{ background: "rgba(6,3,18,0.8)" }}>
-        {voiceMode ? (
-          /* Voice-first UI */
-          <div className="flex flex-col items-center gap-4 py-2">
-            <p className="text-xs text-muted-foreground tracking-wider">
-              {isRecording ? "Listening... tap to stop" : isSending ? "Omni is thinking..." : "Tap the mic to speak"}
-            </p>
-            <div className="flex items-center gap-4">
-              <button
-                onClick={toggleRecording}
-                disabled={isSending}
-                className="w-16 h-16 rounded-full flex items-center justify-center transition-all hover:scale-110 active:scale-95 disabled:opacity-50"
-                style={isRecording
-                  ? { background: "rgba(239,68,68,0.2)", border: "2px solid rgba(239,68,68,0.6)", boxShadow: "0 0 24px rgba(239,68,68,0.4)" }
-                  : { background: "radial-gradient(circle, #7c3aed 0%, #2563eb 100%)", border: "none", boxShadow: "0 0 24px rgba(124,58,237,0.5)" }
-                }
-              >
-                {isSending
-                  ? <Loader2 className="w-6 h-6 text-white animate-spin" />
-                  : isRecording
-                  ? <MicOff className="w-6 h-6 text-red-400" />
-                  : <Mic className="w-6 h-6 text-white" />
-                }
+      <div className="omni-composer relative px-4 sm:px-8 py-4 backdrop-blur-xl">
+        <div className="max-w-3xl mx-auto">
+          {voiceMode ? (
+            <div className="flex flex-col items-center gap-3 py-1">
+              <p className="text-xs text-muted-foreground">{isRecording ? "Listening · tap to stop" : isSending ? "Omni is thinking" : "Tap the mic to speak"}</p>
+              <button type="button" onClick={toggleRecording} disabled={isSending} className={cn("w-14 h-14 rounded-2xl flex items-center justify-center transition-colors border disabled:opacity-50", isRecording ? "bg-destructive/15 border-destructive/50 text-destructive" : "bg-primary text-primary-foreground border-primary hover:bg-primary/90")}>
+                {isSending ? <Loader2 className="w-5 h-5 animate-spin" /> : isRecording ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
               </button>
+              <button type="button" onClick={() => setVoiceMode(false)} className="text-xs text-muted-foreground hover:text-foreground transition-colors">Switch to text</button>
             </div>
-            <button onClick={() => setVoiceMode(false)} className="text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors">
-              Switch to text input
-            </button>
-          </div>
-        ) : (
-          /* Text input */
-          <div className="flex items-end gap-3">
-            <div className="flex-1 relative">
-              <Textarea
-                ref={textareaRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder={`Ask Omni anything, ${firstName}...`}
-                disabled={isSending || isRecording}
-                rows={1}
-                className="resize-none min-h-[44px] max-h-[200px] bg-background border-border/40 focus:border-primary/50 text-sm placeholder:text-muted-foreground/30 rounded-xl"
-                style={{ fieldSizing: "content" } as React.CSSProperties}
-              />
-            </div>
-            <button
-              onClick={toggleRecording}
-              disabled={isSending}
-              className={cn(
-                "w-11 h-11 rounded-xl flex items-center justify-center border transition-all disabled:opacity-50 shrink-0",
-                isRecording
-                  ? "bg-red-500/20 border-red-500/50 text-red-400 animate-pulse"
-                  : "border-border/40 hover:border-primary/50 text-muted-foreground hover:text-primary"
-              )}
-            >
-              {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-            </button>
-            <button
-              onClick={sendMessage}
-              disabled={!input.trim() || isSending || isRecording}
-              className="w-11 h-11 rounded-xl flex items-center justify-center transition-all disabled:opacity-30 shrink-0 hover:scale-105"
-              style={{ background: "linear-gradient(135deg, #7c3aed, #2563eb)", boxShadow: input.trim() ? "0 0 14px rgba(124,58,237,0.5)" : "none" }}
-            >
-              {isSending ? <Loader2 className="w-4 h-4 text-white animate-spin" /> : <Send className="w-4 h-4 text-white" />}
-            </button>
-          </div>
-        )}
-        {!voiceMode && (
-          <p className="text-[10px] text-muted-foreground/25 mt-2 text-center tracking-widest uppercase">
-            Enter to send · Shift+Enter for new line
-          </p>
-        )}
+          ) : (
+            <>
+              <div className="flex items-end gap-2">
+                <Textarea aria-label="Message Omni" ref={textareaRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown} placeholder={`Ask Omni anything, ${firstName}…`} disabled={isSending || isRecording} rows={1} className="resize-none min-h-[48px] max-h-[200px] bg-background border-border rounded-2xl focus:border-primary/60 text-sm placeholder:text-muted-foreground/50" style={{ fieldSizing: "content" } as React.CSSProperties} />
+                <button type="button" onClick={toggleRecording} disabled={isSending} className={cn("w-12 h-12 rounded-2xl flex items-center justify-center border transition-colors disabled:opacity-50 shrink-0", isRecording ? "bg-destructive/15 border-destructive/50 text-destructive" : "border-border text-muted-foreground hover:border-primary/50 hover:text-primary")} aria-label={isRecording ? "Stop recording" : "Start recording"}>{isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}</button>
+                <button type="button" onClick={sendMessage} disabled={!input.trim() || isSending || isRecording} className="w-12 h-12 rounded-2xl flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90" aria-label="Send message">{isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}</button>
+              </div>
+              <p className="text-[10px] text-muted-foreground/50 mt-2 text-center">Enter to send · Shift+Enter for a new line</p>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

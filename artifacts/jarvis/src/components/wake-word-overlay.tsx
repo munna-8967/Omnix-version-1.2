@@ -121,29 +121,28 @@ export default function WakeWordOverlay({ open, onClose, userName }: Props) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(3,1,15,0.93)", backdropFilter: "blur(20px)" }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 px-4 backdrop-blur-xl">
       {/* Ambient glow */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        <div className="w-[500px] h-[500px] rounded-full opacity-[0.12]" style={{ background: "radial-gradient(circle, #7c3aed 0%, transparent 65%)", animation: "omni-pulse 2.5s ease-in-out infinite" }} />
+        <div className="w-[360px] h-[360px] rounded-full opacity-[0.08] bg-primary blur-3xl" />
       </div>
 
       {/* Close button */}
-      <button onClick={onClose} className="absolute top-6 right-6 w-10 h-10 rounded-full flex items-center justify-center border border-border/40 hover:border-primary/40 transition-all text-muted-foreground hover:text-foreground">
+      <button onClick={onClose} aria-label="Close voice assistant" className="absolute top-4 right-4 sm:top-6 sm:right-6 w-10 h-10 rounded-xl flex items-center justify-center border border-border/70 hover:border-primary/40 transition-colors text-muted-foreground hover:text-foreground">
         <X className="w-5 h-5" />
       </button>
 
-      <div className="relative z-10 flex flex-col items-center text-center max-w-lg w-full px-8 animate-slide-up">
+      <div className="relative z-10 omni-surface rounded-3xl flex flex-col items-center text-center max-w-lg w-full px-6 py-8 sm:px-10 animate-slide-up">
         {/* Orb */}
-        <div className="relative w-32 h-32 mb-8">
-          <div className="absolute inset-0 rounded-full" style={{ background: "radial-gradient(circle, rgba(124,58,237,0.5) 0%, rgba(37,99,235,0.2) 70%, transparent 90%)", animation: stage === "listening" ? "omni-pulse 1.2s ease-in-out infinite" : "omni-pulse 2.5s ease-in-out infinite" }} />
-          <div className="absolute inset-3 rounded-full border border-primary/30" style={{ animation: "omni-ring 8s linear infinite" }} />
-          <div className="absolute inset-6 rounded-full border border-blue-500/20" style={{ animation: "omni-ring-rev 5s linear infinite" }} />
+        <div className="relative w-24 h-24 mb-8">
+          <div className="absolute inset-0 rounded-3xl bg-primary/10 border border-primary/30" style={{ animation: stage === "listening" ? "orb-listen 1.2s ease-in-out infinite" : "orb-breathe 2.5s ease-in-out infinite" }} />
+          <div className="absolute -inset-2 rounded-3xl border border-primary/15" />
           <div className="absolute inset-0 flex items-center justify-center">
             {stage === "processing"
-              ? <Sparkles className="w-12 h-12 text-primary animate-pulse" style={{ filter: "drop-shadow(0 0 16px rgba(124,58,237,1))" }} />
+              ? <Sparkles className="w-10 h-10 text-primary animate-pulse" />
               : stage === "listening"
-              ? <Mic className="w-12 h-12 text-primary" style={{ filter: "drop-shadow(0 0 16px rgba(124,58,237,1))" }} />
-              : <Sparkles className="w-12 h-12 text-primary" style={{ filter: "drop-shadow(0 0 16px rgba(124,58,237,1))" }} />
+              ? <Mic className="w-10 h-10 text-primary" />
+              : <Sparkles className="w-10 h-10 text-primary" />
             }
           </div>
         </div>
@@ -151,15 +150,15 @@ export default function WakeWordOverlay({ open, onClose, userName }: Props) {
         {/* Stage content */}
         {stage === "greeting" && (
           <>
-            <p className="text-xs text-primary/70 tracking-widest uppercase mb-3">OmniNova AI</p>
-            <h2 className="text-3xl font-black gradient-text mb-2">Hey {name}!</h2>
+            <p className="text-xs text-primary tracking-[0.18em] uppercase mb-3">OMNIX</p>
+            <h2 className="text-3xl font-semibold text-foreground mb-2">Hey {name}!</h2>
             <p className="text-muted-foreground text-base">{greeting}</p>
           </>
         )}
 
         {stage === "listening" && (
           <>
-            <p className="text-xs text-primary/70 tracking-widest uppercase mb-3">Listening...</p>
+            <p className="text-xs text-primary tracking-[0.18em] uppercase mb-3">Listening</p>
             <h2 className="text-2xl font-bold text-foreground mb-2">
               {transcript || "Go ahead, speak now"}
             </h2>
@@ -176,9 +175,9 @@ export default function WakeWordOverlay({ open, onClose, userName }: Props) {
 
         {stage === "processing" && (
           <>
-            <p className="text-xs text-primary/70 tracking-widest uppercase mb-3">Processing...</p>
-            <h2 className="text-2xl font-bold gradient-text mb-2">"{transcript}"</h2>
-            <p className="text-muted-foreground text-sm">OmniNova is on it...</p>
+            <p className="text-xs text-primary tracking-[0.18em] uppercase mb-3">Processing</p>
+            <h2 className="text-2xl font-semibold text-foreground mb-2">"{transcript}"</h2>
+            <p className="text-muted-foreground text-sm">OMNIX is on it...</p>
           </>
         )}
 

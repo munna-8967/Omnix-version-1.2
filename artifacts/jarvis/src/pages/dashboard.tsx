@@ -18,37 +18,37 @@ const STATE_CONFIG: Record<OrbState, {
   ringColor: string; waveColor: string;
 }> = {
   idle: {
-    core:       "radial-gradient(circle at 34% 28%, rgba(255,255,255,0.18) 0%, #7c3aed 32%, #2563eb 100%)",
-    glow:       "rgba(124,58,237,0.55)",
-    glowOuter:  "rgba(124,58,237,0.18)",
+    core:       "radial-gradient(circle at 34% 28%, rgba(255,255,255,0.18) 0%, #2aa7ad 32%, #176b78 100%)",
+    glow:       "rgba(42,167,173,0.34)",
+    glowOuter:  "rgba(42,167,173,0.12)",
     speed:      "3.2s",
     label:      "Tap to speak",
-    labelColor: "rgba(167,139,250,0.7)",
+    labelColor: "rgba(118,211,214,0.82)",
     anim:       "orb-breathe",
-    ringColor:  "rgba(124,58,237,",
-    waveColor:  "#a78bfa",
+    ringColor:  "rgba(42,167,173,",
+    waveColor:  "#76d3d6",
   },
   listening: {
-    core:       "radial-gradient(circle at 34% 28%, rgba(255,255,255,0.22) 0%, #c026d3 28%, #7c3aed 100%)",
-    glow:       "rgba(192,38,211,0.65)",
-    glowOuter:  "rgba(192,38,211,0.22)",
+    core:       "radial-gradient(circle at 34% 28%, rgba(255,255,255,0.22) 0%, #d06f67 28%, #9e464f 100%)",
+    glow:       "rgba(208,111,103,0.38)",
+    glowOuter:  "rgba(208,111,103,0.14)",
     speed:      "0.85s",
     label:      "Listening…",
-    labelColor: "#f0abfc",
+    labelColor: "#f1aaa4",
     anim:       "orb-listen",
-    ringColor:  "rgba(192,38,211,",
-    waveColor:  "#f0abfc",
+    ringColor:  "rgba(208,111,103,",
+    waveColor:  "#f1aaa4",
   },
   thinking: {
-    core:       "radial-gradient(circle at 34% 28%, rgba(255,255,255,0.18) 0%, #d97706 30%, #7c3aed 100%)",
-    glow:       "rgba(217,119,6,0.55)",
-    glowOuter:  "rgba(217,119,6,0.18)",
+    core:       "radial-gradient(circle at 34% 28%, rgba(255,255,255,0.18) 0%, #c38c43 30%, #80602d 100%)",
+    glow:       "rgba(195,140,67,0.34)",
+    glowOuter:  "rgba(195,140,67,0.12)",
     speed:      "1.5s",
     label:      "Thinking…",
-    labelColor: "#fcd34d",
+    labelColor: "#e8bd76",
     anim:       "orb-think",
-    ringColor:  "rgba(217,119,6,",
-    waveColor:  "#fcd34d",
+    ringColor:  "rgba(195,140,67,",
+    waveColor:  "#e8bd76",
   },
   responding: {
     core:       "radial-gradient(circle at 34% 28%, rgba(255,255,255,0.18) 0%, #059669 30%, #2563eb 100%)",
@@ -96,9 +96,9 @@ function OmniOrb({ state, onTap }: { state: OrbState; onTap: () => void }) {
     : Zap;
 
   return (
-    <div className="relative flex items-center justify-center animate-float-orb" style={{ width: 300, height: 300 }}>
+    <div className="relative flex items-center justify-center animate-float-orb" style={{ width: 240, height: 240 }}>
       <div className="absolute rounded-full pointer-events-none" style={{
-        inset: -60,
+        inset: -36,
         background: `radial-gradient(circle, ${cfg.glowOuter} 0%, transparent 65%)`,
         filter: "blur(32px)",
         animation: `${cfg.anim} ${cfg.speed} ease-in-out infinite`,
@@ -108,19 +108,16 @@ function OmniOrb({ state, onTap }: { state: OrbState; onTap: () => void }) {
         inset: 10, border: `1px solid ${cfg.ringColor}0.15)`, animation: "ripple 3s ease-out infinite",
       }} />
       <div className="absolute rounded-full pointer-events-none" style={{
-        inset: 16, border: `1px solid ${cfg.ringColor}0.12)`, animation: "ring-cw 28s linear infinite",
+        inset: 20, border: `1px dashed ${cfg.ringColor}0.2)`,
       }} />
       <div className="absolute rounded-full pointer-events-none" style={{
-        inset: 36, border: `1px dashed ${cfg.ringColor}0.2)`, animation: "ring-ccw 16s linear infinite",
-      }} />
-      <div className="absolute rounded-full pointer-events-none" style={{
-        inset: 58, border: `1px solid ${cfg.ringColor}0.35)`, animation: "ring-cw 9s linear infinite",
+        inset: 44, border: `1px solid ${cfg.ringColor}0.35)`,
       }} />
       <div
         onClick={onTap}
         className="absolute rounded-full cursor-pointer select-none"
         style={{
-          inset: 76,
+           inset: 62,
           background: cfg.core,
           boxShadow: `0 0 32px ${cfg.glow}, 0 0 64px ${cfg.glowOuter}, inset 0 1px 0 rgba(255,255,255,0.15)`,
           animation: `${cfg.anim} ${cfg.speed} ease-in-out infinite`,
@@ -129,7 +126,7 @@ function OmniOrb({ state, onTap }: { state: OrbState; onTap: () => void }) {
         }}
       />
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        <OrbIcon className="w-12 h-12" style={{
+         <OrbIcon className="w-10 h-10" style={{
           color: "#fff",
           filter: `drop-shadow(0 0 12px ${cfg.glow})`,
           opacity: state === "listening" ? 0.95 : 0.85,
@@ -303,7 +300,7 @@ export default function DashboardPage() {
     }}>
 
       {/* ── Status bar ── */}
-      <div className="flex items-center justify-between px-8 pt-7 pb-2 animate-fade-in">
+      <div className="flex items-center justify-between px-4 sm:px-8 pt-5 sm:pt-7 pb-2 animate-fade-in">
         <div className="flex items-center gap-2.5">
           <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
           <span className="text-xs text-muted-foreground tracking-[0.2em] uppercase">Omni · Online</span>
@@ -311,7 +308,7 @@ export default function DashboardPage() {
       </div>
 
       {/* ── ORB HERO ── */}
-      <div className="flex flex-col items-center justify-center pt-8 pb-10 px-8 animate-fade-in">
+      <div className="flex flex-col items-center justify-center pt-4 sm:pt-8 pb-8 sm:pb-10 px-4 sm:px-8 animate-fade-in">
         <OmniOrb state={orbState} onTap={handleOrbTap} />
 
         <div className="mt-7 text-center space-y-2">
@@ -364,10 +361,10 @@ export default function DashboardPage() {
         )}
       </div>
 
-      <div className="mx-8 border-t border-white/[0.04]" />
+      <div className="mx-4 sm:mx-8 border-t border-white/[0.06]" />
 
       {/* ── Ambient sections ── */}
-      <div className="flex-1 overflow-auto px-8 pb-12 space-y-10 mt-8">
+      <div className="flex-1 overflow-auto px-4 sm:px-8 pb-12 space-y-8 sm:space-y-10 mt-6 sm:mt-8">
 
         {/* OMNI THOUGHTS */}
         <section className="animate-slide-up" style={{ animationDelay: "0.05s" }}>
@@ -377,7 +374,7 @@ export default function DashboardPage() {
           </div>
           <div className="space-y-2.5">
             {thoughts.map((t, i) => (
-              <div key={i} className="px-5 py-4 rounded-2xl border border-white/[0.06] bg-white/[0.02]">
+              <div key={i} className="omni-card px-5 py-4 rounded-2xl">
                 <p className="text-sm text-foreground/65 leading-relaxed">{t}</p>
               </div>
             ))}
@@ -418,7 +415,7 @@ export default function DashboardPage() {
               <button
                 key={href}
                 onClick={() => navigate(href)}
-                className="flex flex-col items-center gap-2 py-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] hover:border-primary/25 hover:bg-primary/5 transition-all group"
+                className="omni-card flex flex-col items-center gap-2 py-4 rounded-2xl transition-colors group"
               >
                 <Icon className="w-5 h-5 text-muted-foreground/50 group-hover:text-primary transition-colors" />
                 <span className="text-[10px] text-muted-foreground/40 group-hover:text-primary/60 transition-colors uppercase tracking-wide">{label}</span>
