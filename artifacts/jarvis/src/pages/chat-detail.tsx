@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Send, Mic, MicOff, Loader2, Sparkles, Copy, Check, Volume2 } from "lucide-react";
+import { ArrowLeft, Send, Mic, MicOff, Loader2, Sparkles, Copy, Check, Volume2, Square } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Link } from "wouter";
 import { useGetOpenaiConversation, getGetOpenaiConversationQueryKey, getSendOpenaiMessageUrl, getSendOpenaiVoiceMessageUrl } from "@workspace/api-client-react";
@@ -18,6 +18,96 @@ interface StreamedMessage {
   isVoice?: boolean;
 }
 
+function MessageBody({ content }: { content: string }) {
+  const blocks: Array<{ type: "text"; value: string } | { type: "code"; value: string; language: string }> = [];
+  const fencePattern = /```([^\n`]*)\n([\s\S]*?)```/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = fencePattern.exec(content)) !== null) {
+    if (match.index > lastIndex) blocks.push({ type: "text", value: content.slice(lastIndex, match.index) });
+    blocks.push({ type: "code", value: match[2].replace(/\n$/, ""), language: match[1].trim() });
+    lastIndex = fencePattern.lastIndex;
+  }
+  if (lastIndex < content.length) blocks.push({ type: "text", value: content.slice(lastIndex) });
+
+  function renderTextBlock(value: string, blockIndex: number) {
+    const lines = value.split("\n");
+    const output: React.ReactNode[] = [];
+    let paragraph: string[] = [];
+    let listItems: Array<{ text: string; ordered: boolean }> = [];
+
+    const flushParagraph = () => {
+      if (!paragraph.length) return;
+      const text = paragraph.join(" ").trim();
+      if (text) output.push(<p key={`p-${blockIndex}-${output.length}`} className="m-0">{renderInline(text)}</p>);
+      paragraph = [];
+    };
+    const flushList = () => {
+      if (!listItems.length) return;
+      const ordered = listItems[0].ordered;
+      const items = listItems;
+      const List = ordered ? "ol" : "ul";
+      output.push(
+        <List key={`list-${blockIndex}-${output.length}`} className={cn("my-2 space-y-1 pl-5", ordered ? "list-decimal" : "list-disc")}>
+          {items.map((item, index) => <li key={index} className="pl-1">{renderInline(item.text)}</li>)}
+        </List>
+      );
+      listItems = [];
+    };
+
+    lines.forEach((line) => {
+      const bullet = line.match(/^\s*[-*]\s+(.+)$/);
+      const number = line.match(/^\s*\d+[.)]\s+(.+)$/);
+      if (bullet || number) {
+        flushParagraph();
+        const ordered = Boolean(number);
+        if (listItems.length && listItems[0].ordered !== ordered) flushList();
+        listItems.push({ text: (bullet ?? number)![1], ordered });
+        return;
+      }
+      flushList();
+      if (!line.trim()) {
+        flushParagraph();
+        return;
+      }
+      const heading = line.match(/^(#{1,4})\s+(.+)$/);
+      if (heading) {
+        flushParagraph();
+        output.push(<h3 key={`h-${blockIndex}-${output.length}`} className="m-0 text-[1.02em] font-semibold text-foreground">{renderInline(heading[2])}</h3>);
+        return;
+      }
+      paragraph.push(line.trim());
+    });
+    flushList();
+    flushParagraph();
+    return output;
+  }
+
+  function renderInline(text: string) {
+    return text.split(/(`[^`]+`)/g).map((part, index) =>
+      part.startsWith("`") && part.endsWith("`")
+        ? <code key={index} className="rounded-md border border-border/70 bg-background/70 px-1.5 py-0.5 font-mono text-[0.9em] text-primary">{part.slice(1, -1)}</code>
+        : part
+    );
+  }
+
+  return (
+    <div className="chat-prose min-w-0 space-y-3 [overflow-wrap:anywhere]">
+      {blocks.map((block, index) =>
+        block.type === "code" ? (
+          <div key={`code-${index}`} className="max-w-full overflow-hidden rounded-xl border border-border/70 bg-background/70">
+            {block.language && <div className="border-b border-border/70 px-3 py-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">{block.language}</div>}
+            <pre className="max-w-full overflow-x-auto p-3 text-[12px] leading-relaxed sm:text-[13px]"><code>{block.value}</code></pre>
+          </div>
+        ) : (
+          <div key={`text-${index}`} className="space-y-2">{renderTextBlock(block.value, index)}</div>
+        )
+      )}
+    </div>
+  );
+}
+
 export default function ChatDetailPage({ id }: ChatDetailPageProps) {
   const { data: conversation, isLoading } = useGetOpenaiConversation(id);
   const { getToken } = useAuth();
@@ -28,6 +118,7 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
   const [input, setInput] = useState("");
   const [streamedMessages, setStreamedMessages] = useState<StreamedMessage[]>([]);
   const [isSending, setIsSending] = useState(false);
+  const [canStopGeneration, setCanStopGeneration] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [voiceMode, setVoiceMode] = useState(false);
@@ -37,6 +128,7 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const sendAbortRef = useRef<AbortController | null>(null);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
 
   const firstName = user?.firstName ?? "User";
@@ -72,8 +164,11 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
   async function sendMessage() {
     if (!input.trim() || isSending) return;
     const userMsg = input.trim();
+    const controller = new AbortController();
+    sendAbortRef.current = controller;
     setInput("");
     setIsSending(true);
+    setCanStopGeneration(true);
 
     setStreamedMessages((prev) => [
       ...prev,
@@ -83,11 +178,13 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
 
     try {
       const token = await getToken();
+      if (controller.signal.aborted) return;
       const url = getSendOpenaiMessageUrl(id);
       const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ content: userMsg }),
+        signal: controller.signal,
       });
 
       if (!response.ok || !response.body) throw new Error("Failed to send");
@@ -131,16 +228,31 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
         }
       }
     } catch {
-      toast({ title: "Error", description: "Failed to send message.", variant: "destructive" });
-      setStreamedMessages((prev) => prev.slice(0, -2));
+      if (controller.signal.aborted) {
+        setStreamedMessages((prev) => {
+          const updated = [...prev];
+          const last = updated[updated.length - 1];
+          if (last?.role === "assistant") updated[updated.length - 1] = { ...last, streaming: false };
+          return updated;
+        });
+      } else {
+        toast({ title: "Error", description: "Failed to send message.", variant: "destructive" });
+        setStreamedMessages((prev) => prev.slice(0, -2));
+      }
     } finally {
       setIsSending(false);
+      setCanStopGeneration(false);
+      if (sendAbortRef.current === controller) sendAbortRef.current = null;
       // If streaming never completed (network/server error), remove any dangling streaming messages
       setStreamedMessages((prev) => {
         if (prev.some((m) => m.streaming)) return prev.slice(0, -2);
         return prev;
       });
     }
+  }
+
+  function stopGeneration() {
+    sendAbortRef.current?.abort();
   }
 
   async function toggleRecording() {
@@ -326,7 +438,7 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
                         </div>
                       )}
                       <div className={cn("omni-message px-4 py-3.5 rounded-2xl text-sm leading-relaxed", isUser ? "omni-message-user rounded-tr-md" : "rounded-tl-md")}>
-                        {msg.content ? <p className="whitespace-pre-wrap">{msg.content}</p> : isStreaming ? <div className="flex gap-1.5 py-1"><span className="typing-dot" /><span className="typing-dot" /><span className="typing-dot" /></div> : null}
+                        {msg.content ? <MessageBody content={msg.content} /> : isStreaming ? <div className="flex gap-1.5 py-1"><span className="typing-dot" /><span className="typing-dot" /><span className="typing-dot" /></div> : null}
                       </div>
                       {!isStreaming && msg.content && (
                         <button type="button" onClick={() => copyMessage(msg.content, key)} className="absolute -bottom-6 right-0 text-muted-foreground/50 hover:text-primary transition-colors p-1" aria-label="Copy message">
@@ -367,9 +479,15 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
           ) : (
             <>
               <div className="flex items-end gap-2">
-                <Textarea aria-label="Message Omni" ref={textareaRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown} placeholder={`Ask Omni anything, ${firstName}…`} disabled={isSending || isRecording} rows={1} className="resize-none min-h-[48px] max-h-[200px] bg-background border-border rounded-2xl focus:border-primary/60 text-sm placeholder:text-muted-foreground/50" style={{ fieldSizing: "content" } as React.CSSProperties} />
+                <Textarea aria-label="Message Omni" ref={textareaRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown} placeholder={`Ask Omni anything, ${firstName}…`} disabled={isRecording} rows={1} className="resize-none min-h-[48px] max-h-[200px] bg-background border-border rounded-2xl focus:border-primary/60 text-sm placeholder:text-muted-foreground/50" style={{ fieldSizing: "content" } as React.CSSProperties} />
                 <button type="button" onClick={toggleRecording} disabled={isSending} className={cn("w-12 h-12 rounded-2xl flex items-center justify-center border transition-colors disabled:opacity-50 shrink-0", isRecording ? "bg-destructive/15 border-destructive/50 text-destructive" : "border-border text-muted-foreground hover:border-primary/50 hover:text-primary")} aria-label={isRecording ? "Stop recording" : "Start recording"}>{isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}</button>
-                <button type="button" onClick={sendMessage} disabled={!input.trim() || isSending || isRecording} className="w-12 h-12 rounded-2xl flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90" aria-label="Send message">{isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}</button>
+                {canStopGeneration ? (
+                  <button type="button" onClick={stopGeneration} className="w-12 h-12 rounded-2xl flex items-center justify-center border border-border bg-card text-foreground transition-colors hover:border-destructive/50 hover:text-destructive shrink-0" aria-label="Stop generating" title="Stop generating">
+                    <Square className="w-4 h-4 fill-current" />
+                  </button>
+                ) : (
+                  <button type="button" onClick={sendMessage} disabled={!input.trim() || isSending || isRecording} className="w-12 h-12 rounded-2xl flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90" aria-label="Send message">{isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}</button>
+                )}
               </div>
               <p className="text-[10px] text-muted-foreground/50 mt-2 text-center">Enter to send · Shift+Enter for a new line</p>
             </>
