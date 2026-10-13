@@ -2,7 +2,7 @@ import { Link, useLocation } from "wouter";
 import { useUser, UserButton } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCreateOpenaiConversation, useListOpenaiConversations, getListOpenaiConversationsQueryKey } from "@workspace/api-client-react";
-import { LayoutDashboard, MessageSquare, Brain, Settings, Sparkles, FileText, ListChecks, Menu, X, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
+import { LayoutDashboard, MessageSquare, Brain, Settings, Sparkles, FileText, ListChecks, Menu, X, Plus } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -47,28 +47,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
     return (
       <>
-        <div className={cn("flex items-center gap-2", isCollapsed ? "justify-center px-2 py-4" : "justify-between px-4 py-4")}>
-          {!isCollapsed && (
-            <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0" onClick={closeDrawer}>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10">
-                <Sparkles className="h-4 w-4 text-primary" />
-              </span>
-              <span className="text-sm font-semibold tracking-[0.16em] text-foreground">OMNIX</span>
-            </Link>
-          )}
-          {!isMobile && (
-            <button
-              type="button"
-              onClick={() => setCollapsed((value) => !value)}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground"
-              aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            >
-              {isCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-            </button>
-          )}
-        </div>
-
         <div className={cn("px-3", isCollapsed && "px-2")}>
           <button
             type="button"
@@ -165,17 +143,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-[100dvh] bg-background overflow-hidden">
-      <div className="md:hidden fixed inset-x-0 top-0 z-40 h-16 border-b border-border/70 bg-sidebar/95 backdrop-blur-xl flex items-center justify-between px-4">
-        <Link href="/dashboard" className="flex items-center gap-2" onClick={() => setMobileOpen(false)}>
-          <div className="w-8 h-8 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center">
-            <Sparkles className="w-4 h-4 text-primary" />
-          </div>
-          <span className="font-semibold tracking-[0.16em] text-sm text-foreground">OMNIX</span>
-        </Link>
-        <button type="button" onClick={() => setMobileOpen((open) => !open)} className="w-10 h-10 rounded-xl border border-border/70 flex items-center justify-center text-muted-foreground hover:text-foreground" aria-label="Toggle navigation">
-          {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
-      </div>
       {mobileOpen && (
         <div className="md:hidden fixed inset-0 z-50">
           <button type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} className="absolute inset-0 bg-black/55 backdrop-blur-[2px]" />
@@ -200,9 +167,35 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main content */}
-      <main className="relative h-full min-w-0 flex-1 overflow-auto bg-background pt-16 md:pt-0">
+      <main className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-background">
         <div className="pointer-events-none absolute inset-0 bg-grid opacity-20" />
-        <div className="relative z-10 min-h-full">{children}</div>
+        <header className="relative z-40 flex h-16 shrink-0 items-center justify-between border-b border-border/70 bg-sidebar/95 px-4 backdrop-blur-xl sm:px-6">
+          <button
+            type="button"
+            onClick={() => setMobileOpen((open) => !open)}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-border/70 text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground md:hidden"
+            aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={mobileOpen}
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setCollapsed((value) => !value)}
+            className="hidden h-10 w-10 items-center justify-center rounded-xl border border-border/70 text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground md:flex"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <Link href="/dashboard" className="ml-auto flex items-center gap-2.5" onClick={() => setMobileOpen(false)}>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-primary/25 bg-primary/10">
+              <Sparkles className="h-4 w-4 text-primary" />
+            </span>
+            <span className="text-sm font-semibold tracking-[0.16em] text-foreground">OMNIX</span>
+          </Link>
+        </header>
+        <div className="relative z-10 min-h-0 flex-1 overflow-auto">{children}</div>
       </main>
     </div>
   );

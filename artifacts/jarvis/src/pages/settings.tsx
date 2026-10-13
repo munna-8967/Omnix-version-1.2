@@ -79,35 +79,36 @@ export default function SettingsPage() {
   ];
 
   return (
-    <div className="h-full overflow-auto p-6 max-w-3xl">
-      <div className="mb-6">
+    <div className="mx-auto h-full w-full max-w-3xl overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
+      <div className="mb-5 sm:mb-6">
         <h2 className="text-xl font-bold gradient-text">Settings</h2>
         <p className="text-sm text-muted-foreground mt-0.5">Personalize your Omni experience</p>
       </div>
 
-      <div className="flex gap-4">
+      <div className="flex min-w-0 flex-col gap-4 sm:flex-row">
         {/* Section nav */}
-        <div className="w-44 shrink-0 space-y-1">
+        <div className="grid w-full grid-cols-3 gap-1 sm:w-44 sm:shrink-0 sm:grid-cols-1">
           {sections.map(({ id, icon: Icon, label }) => (
             <button
               key={id}
               onClick={() => setSection(id)}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all text-left border"
+              className="flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-1.5 py-2.5 text-[10px] text-left transition-all sm:w-full sm:justify-start sm:gap-3 sm:px-3 sm:text-sm"
+              aria-pressed={section === id}
               style={{
                 background:   section === id ? "rgba(124,58,237,0.12)" : "transparent",
                 borderColor:  section === id ? "rgba(124,58,237,0.4)"  : "transparent",
                 color:        section === id ? "#a78bfa" : "rgba(255,255,255,0.45)",
               }}
             >
-              <Icon className="w-4 h-4 shrink-0" />
+              <Icon className="h-4 w-4 shrink-0" />
               {label}
             </button>
           ))}
         </div>
 
         {/* Content */}
-        <div className="flex-1">
-          <div className="omni-card rounded-2xl p-6 space-y-5">
+        <div className="w-full min-w-0 flex-1">
+          <div className="omni-card w-full min-w-0 rounded-2xl p-4 space-y-5 sm:p-6">
 
             {/* ── IDENTITY ── */}
             {section === "identity" && (
@@ -143,9 +144,9 @@ export default function SettingsPage() {
                         >
                           {form.personality === value && <div className="w-2 h-2 rounded-full bg-primary" />}
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-sm font-medium text-foreground/90">{label}</p>
-                          <p className="text-xs text-muted-foreground">{desc}</p>
+                          <p className="break-words text-xs text-muted-foreground">{desc}</p>
                         </div>
                       </button>
                     ))}
@@ -171,8 +172,8 @@ export default function SettingsPage() {
             {section === "voice" && (
               <>
                 <h3 className="text-sm font-bold text-foreground/80 mb-4">Voice</h3>
-                <div className="flex items-center justify-between p-4 rounded-xl border border-border/40">
-                  <div>
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border/40 p-3 sm:p-4">
+                  <div className="min-w-0">
                     <p className="text-sm font-medium text-foreground/90">Voice Responses</p>
                     <p className="text-xs text-muted-foreground">Omni speaks back to you</p>
                   </div>
@@ -183,12 +184,12 @@ export default function SettingsPage() {
                 </div>
                 <div>
                   <label className="text-xs text-muted-foreground block mb-3">Voice Style</label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid min-w-0 grid-cols-2 gap-2">
                     {voices.map(({ value, label, desc }) => (
                       <button
                         key={value}
                         onClick={() => setForm(f => ({ ...f, voiceGender: value }))}
-                        className="flex items-center gap-2.5 p-3 rounded-xl border text-left transition-all"
+                        className="flex min-w-0 items-center gap-2 rounded-xl border p-2.5 text-left transition-all sm:gap-2.5 sm:p-3"
                         style={{
                           background:  form.voiceGender === value ? "rgba(124,58,237,0.12)" : "transparent",
                           borderColor: form.voiceGender === value ? "rgba(124,58,237,0.45)" : "rgba(255,255,255,0.08)",
@@ -200,9 +201,9 @@ export default function SettingsPage() {
                         >
                           {form.voiceGender === value && <div className="w-2 h-2 rounded-full bg-primary" />}
                         </div>
-                        <div>
-                          <p className="text-sm font-medium text-foreground/90">{label}</p>
-                          <p className="text-[10px] text-muted-foreground">{desc}</p>
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-foreground/90 sm:text-sm">{label}</p>
+                          <p className="break-words text-[10px] text-muted-foreground">{desc}</p>
                         </div>
                       </button>
                     ))}
@@ -217,7 +218,7 @@ export default function SettingsPage() {
                 <h3 className="text-sm font-bold text-foreground/80 mb-4">Appearance</h3>
                 <div>
                   <label className="text-xs text-muted-foreground block mb-3">Theme Color</label>
-                  <div className="flex gap-3">
+                  <div className="flex flex-wrap gap-3">
                     {[
                       { value: "violet", color: "#7c3aed", label: "Violet" },
                       { value: "blue",   color: "#2563eb", label: "Blue"   },
@@ -249,7 +250,7 @@ export default function SettingsPage() {
             <button
               onClick={handleSave}
               disabled={isPending}
-              className="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold mt-4 transition-all hover:scale-105 disabled:opacity-50"
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold transition-all hover:scale-[1.02] disabled:opacity-50 sm:w-auto"
               style={{
                 background:  "linear-gradient(135deg, #7c3aed, #2563eb)",
                 color:       "#fff",

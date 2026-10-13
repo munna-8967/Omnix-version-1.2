@@ -1,8 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Send, Mic, MicOff, Loader2, Sparkles, Copy, Check, Volume2, Square } from "lucide-react";
+import { Send, Mic, MicOff, Loader2, Sparkles, Copy, Check, Volume2, Square } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
-import { Link } from "wouter";
 import { useGetOpenaiConversation, getGetOpenaiConversationQueryKey, getSendOpenaiMessageUrl, getSendOpenaiVoiceMessageUrl } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth, useUser } from "@clerk/react";
@@ -384,17 +383,8 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
   return (
     <div className="h-[calc(100dvh-4rem)] md:h-full flex flex-col bg-background">
       <header className="flex items-center gap-3 px-4 sm:px-7 py-3 border-b border-border/70 bg-card/80 backdrop-blur-xl min-w-0">
-        <Link href="/chat" className="w-9 h-9 rounded-xl flex items-center justify-center border border-border hover:border-primary/50 text-muted-foreground hover:text-foreground transition-colors" aria-label="Back to conversations">
-          <ArrowLeft className="w-4 h-4" />
-        </Link>
-        <div className="flex items-center gap-3 flex-1 min-w-0">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-primary/10 border border-primary/30 shrink-0">
-            <Sparkles className="w-4 h-4 text-primary" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-sm font-semibold text-foreground truncate max-w-[min(48vw,28rem)]">{title}</h1>
-            <p className="text-[11px] text-muted-foreground">Omni is ready</p>
-          </div>
+        <div className="min-w-0 flex-1">
+          <h1 className="max-w-[min(64vw,36rem)] truncate text-sm font-semibold text-foreground">{title}</h1>
         </div>
         <button type="button" onClick={() => setVoiceMode((v) => !v)} className={cn("flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors border", voiceMode ? "bg-primary/10 border-primary/40 text-primary" : "border-border text-muted-foreground hover:text-foreground")} aria-pressed={voiceMode}>
           <Volume2 className="w-3.5 h-3.5" />

@@ -1,10 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useUser } from "@clerk/react";
 import { useLocation } from "wouter";
-import { Sparkles, Mic, Brain, Zap, MessageSquare, Settings, ChevronRight } from "lucide-react";
+import { Sparkles, Mic, Brain, Zap, MessageSquare } from "lucide-react";
 import {
   useGetDashboardStats,
-  useListMemories,
   useCreateOpenaiConversation,
 } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
@@ -153,7 +152,7 @@ function OmniOrb({ state, onTap }: { state: OrbState; onTap: () => void }) {
   );
 }
 
-// ─── Omni Thoughts ────────────────────────────────────────────────────────────
+// ─── Time-aware greeting ──────────────────────────────────────────────────────
 function buildThoughts(firstName: string, hour: number, totalMemories: number, totalConversations: number): string[] {
   const greeting = hour < 10
     ? `Good morning, ${firstName}. How would you like to begin?`
@@ -202,7 +201,6 @@ export default function DashboardPage() {
   const hour = new Date().getHours();
 
   const { data: stats }         = useGetDashboardStats();
-  const { data: memories = [] } = useListMemories();
   const { mutateAsync: createConversation } = useCreateOpenaiConversation();
 
   const thoughts = buildThoughts(
@@ -312,8 +310,8 @@ export default function DashboardPage() {
         <OmniOrb state={orbState} onTap={handleOrbTap} />
 
         <div className="mt-7 text-center space-y-2">
-          <h2 className="text-3xl font-black tracking-tight">
-            <span className="gradient-text">Hey, {firstName}</span>
+          <h2 className="max-w-2xl text-2xl font-black tracking-tight sm:text-3xl">
+            <span className="gradient-text">{thoughts[0]}</span>
           </h2>
           <div className="h-6 flex items-center justify-center">
             {transcript && orbState !== "idle" ? (
@@ -361,70 +359,6 @@ export default function DashboardPage() {
         )}
       </div>
 
-      <div className="mx-4 sm:mx-8 border-t border-white/[0.06]" />
-
-      {/* ── Ambient sections ── */}
-      <div className="flex-1 overflow-auto px-4 sm:px-8 pb-12 space-y-8 sm:space-y-10 mt-6 sm:mt-8">
-
-        {/* OMNI THOUGHTS */}
-        <section className="animate-slide-up" style={{ animationDelay: "0.05s" }}>
-          <div className="flex items-center gap-2 mb-4">
-            <Sparkles className="w-3.5 h-3.5 text-primary/60" />
-            <p className="text-[10px] text-muted-foreground/40 tracking-[0.25em] uppercase">Omni Thoughts</p>
-          </div>
-          <div className="space-y-2.5">
-            {thoughts.map((t, i) => (
-              <div key={i} className="omni-card px-5 py-4 rounded-2xl">
-                <p className="text-sm text-foreground/65 leading-relaxed">{t}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* MEMORY GLIMPSES */}
-        {memories.length > 0 && (
-          <section className="animate-slide-up" style={{ animationDelay: "0.12s" }}>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Brain className="w-3.5 h-3.5 text-primary/60" />
-                <p className="text-[10px] text-muted-foreground/40 tracking-[0.25em] uppercase">Memory</p>
-              </div>
-              <button onClick={() => navigate("/memories")} className="text-[10px] text-primary/50 hover:text-primary transition-colors flex items-center gap-1">
-                All <ChevronRight className="w-3 h-3" />
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {memories.slice(0, 4).map((m) => (
-                <div key={m.id} className="px-3 py-1.5 rounded-full border border-primary/15 bg-primary/5 text-xs text-primary/70 max-w-xs truncate">
-                  {m.content.slice(0, 48)}{m.content.length > 48 ? "…" : ""}
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* QUICK ACCESS */}
-        <section className="animate-slide-up" style={{ animationDelay: "0.2s" }}>
-          <p className="text-[10px] text-muted-foreground/40 tracking-[0.25em] uppercase mb-3">Quick Access</p>
-          <div className="grid grid-cols-3 gap-2">
-            {([
-              { icon: MessageSquare, label: "Chat",   href: "/chat"     },
-              { icon: Brain,         label: "Memory", href: "/memories" },
-              { icon: Settings,      label: "Settings",href: "/settings"},
-            ] as const).map(({ icon: Icon, label, href }) => (
-              <button
-                key={href}
-                onClick={() => navigate(href)}
-                className="omni-card flex flex-col items-center gap-2 py-4 rounded-2xl transition-colors group"
-              >
-                <Icon className="w-5 h-5 text-muted-foreground/50 group-hover:text-primary transition-colors" />
-                <span className="text-[10px] text-muted-foreground/40 group-hover:text-primary/60 transition-colors uppercase tracking-wide">{label}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-      </div>
     </div>
   );
 }
