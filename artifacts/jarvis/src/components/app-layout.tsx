@@ -2,17 +2,17 @@ import { Link, useLocation } from "wouter";
 import { useUser, UserButton } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCreateOpenaiConversation, useListOpenaiConversations, getListOpenaiConversationsQueryKey } from "@workspace/api-client-react";
-import { LayoutDashboard, MessageSquare, Brain, Settings, Sparkles, FileText, ListChecks, Menu, X, Plus } from "lucide-react";
+import { LayoutDashboard, MessageSquare, Brain, Settings, Sparkles, FileText, Menu, X, Plus, Pin } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { useConversationPins } from "@/lib/conversation-pins";
 
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Home" },
   { href: "/chat",      icon: MessageSquare,   label: "Chat"   },
   { href: "/memories",  icon: Brain,           label: "Memory" },
   { href: "/notes",     icon: FileText,        label: "Notes" },
-  { href: "/routines",  icon: ListChecks,      label: "Routines" },
   { href: "/settings",  icon: Settings,        label: "Settings" },
 ];
 
@@ -22,12 +22,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const { data: conversations = [], isLoading: conversationsLoading } = useListOpenaiConversations();
+  const { pinnedIds } = useConversationPins(user?.id);
   const createConversation = useCreateOpenaiConversation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const displayName = user?.firstName ?? user?.emailAddresses[0]?.emailAddress?.split("@")[0] ?? "User";
   const activeConversationId = location.match(/^\/chat\/(\d+)/)?.[1];
+  const recentConversations = [...conversations].sort(
+    (left, right) => Number(pinnedIds.has(right.id)) - Number(pinnedIds.has(left.id)),
+  );
 
   async function startNewChat() {
     try {
@@ -47,23 +51,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
     return (
       <>
-        <div className={cn("px-3", isCollapsed && "px-2")}>
-          <button
-            type="button"
-            onClick={startNewChat}
-            disabled={createConversation.isPending}
-            className={cn(
-              "flex min-h-10 w-full items-center gap-2 rounded-xl border border-border/80 bg-white/[0.025] px-3 text-sm text-foreground transition-colors hover:border-primary/30 hover:bg-primary/[0.06] disabled:opacity-50",
-              isCollapsed && "justify-center px-0"
-            )}
-            aria-label="Start a new chat"
-            title={isCollapsed ? "New chat" : undefined}
-          >
-            <Plus className="h-4 w-4 shrink-0 text-primary" />
-            {!isCollapsed && <span>New chat</span>}
-          </button>
-        </div>
-
         <nav aria-label="Main navigation" className={cn("space-y-1 px-3 py-4", isCollapsed && "px-2")}>
           {navItems.map((item) => {
             const isActive = location === item.href || location.startsWith(item.href + "/");
@@ -86,14 +73,21 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        {!isCollapsed && (
-          <section className="flex min-h-0 flex-1 flex-col px-3 pb-3" aria-label="Recent conversations">
-            <div className="mb-2 flex items-center justify-between px-2">
-              <p className="text-[11px] font-medium text-muted-foreground">Recent</p>
-              <Link href="/chat" onClick={closeDrawer} className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground">
-                All chats
-              </Link>
-            </div>
+        <section className="flex min-h-0 flex-1 flex-col px-3 pb-3" aria-label="Recent conversations">
+          <div className={cn("mb-2 flex items-center px-2", isCollapsed ? "justify-center px-0" : "justify-between")}>
+            {!isCollapsed && <p className="text-[11px] font-medium text-muted-foreground">Recent</p>}
+            <button
+              type="button"
+              onClick={startNewChat}
+              disabled={createConversation.isPending}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary disabled:opacity-50"
+              aria-label="Create a new conversation"
+              title="Create a new conversation"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+          {!isCollapsed && (
             <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto">
               {conversationsLoading ? (
                 <div className="space-y-2 px-2 py-2" aria-label="Loading conversations">
@@ -101,8 +95,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   <div className="h-3 w-3/5 animate-pulse rounded bg-muted" />
                   <div className="h-3 w-2/3 animate-pulse rounded bg-muted" />
                 </div>
-              ) : conversations.length ? (
-                conversations.slice(0, 18).map((conversation) => {
+              ) : recentConversations.length ? (
+                recentConversations.slice(0, 18).map((conversation) => {
                   const active = String(conversation.id) === activeConversationId;
                   return (
                     <Link
@@ -110,12 +104,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                       href={`/chat/${conversation.id}`}
                       onClick={closeDrawer}
                       className={cn(
-                        "block truncate rounded-lg px-3 py-2 text-[13px] transition-colors",
+                        "flex items-center gap-2 truncate rounded-lg px-3 py-2 text-[13px] transition-colors",
                         active ? "bg-white/[0.07] text-foreground" : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground"
                       )}
                       title={conversation.title}
                     >
-                      {conversation.title}
+                      {pinnedIds.has(conversation.id) && <Pin className="h-3 w-3 shrink-0 text-primary" />}
+                      <span className="truncate">{conversation.title}</span>
                     </Link>
                   );
                 })
@@ -123,8 +118,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <p className="px-3 py-2 text-xs leading-relaxed text-muted-foreground/80">Your conversations will appear here.</p>
               )}
             </div>
-          </section>
-        )}
+          )}
+        </section>
 
         <div className={cn("mt-auto border-t border-border/70 p-4", isCollapsed && "px-2")}>
           <div className={cn("flex items-center gap-3", isCollapsed && "justify-center")}>

@@ -7,6 +7,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuth, useUser } from "@clerk/react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { useConversationPins } from "@/lib/conversation-pins";
+import { consumePendingChatPrompt } from "@/lib/pending-chat-prompt";
+import ConversationActionsMenu from "@/components/conversation-actions-menu";
+import { useLocation } from "wouter";
 
 interface ChatDetailPageProps { id: number; }
 
@@ -111,6 +115,8 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
   const { data: conversation, isLoading } = useGetOpenaiConversation(id);
   const { getToken } = useAuth();
   const { user } = useUser();
+  const [, setLocation] = useLocation();
+  const { pinnedIds, togglePin } = useConversationPins(user?.id);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -160,9 +166,9 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
     container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
   }
 
-  async function sendMessage() {
-    if (!input.trim() || isSending) return;
-    const userMsg = input.trim();
+  async function sendMessage(messageOverride?: string) {
+    const userMsg = (messageOverride ?? input).trim();
+    if (!userMsg || isSending) return;
     const controller = new AbortController();
     sendAbortRef.current = controller;
     setInput("");
@@ -249,6 +255,11 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
       });
     }
   }
+
+  useEffect(() => {
+    const pendingPrompt = consumePendingChatPrompt(id);
+    if (pendingPrompt) void sendMessage(pendingPrompt);
+  }, [id]);
 
   function stopGeneration() {
     sendAbortRef.current?.abort();
@@ -390,6 +401,13 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
           <Volume2 className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Voice mode</span>
         </button>
+        <ConversationActionsMenu
+          conversationId={id}
+          title={title}
+          pinned={pinnedIds.has(id)}
+          onTogglePin={() => togglePin(id)}
+          onDeleted={() => setLocation("/chat")}
+        />
       </header>
 
       <div ref={messagesContainerRef} onScroll={handleMessagesScroll} className="relative flex-1 overflow-y-auto px-4 sm:px-8 py-6 sm:py-8" aria-live="polite">
@@ -476,7 +494,7 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
                     <Square className="w-4 h-4 fill-current" />
                   </button>
                 ) : (
-                  <button type="button" onClick={sendMessage} disabled={!input.trim() || isSending || isRecording} className="w-12 h-12 rounded-2xl flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90" aria-label="Send message">{isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}</button>
+                  <button type="button" onClick={() => sendMessage()} disabled={!input.trim() || isSending || isRecording} className="w-12 h-12 rounded-2xl flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90" aria-label="Send message">{isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}</button>
                 )}
               </div>
               <p className="text-[10px] text-muted-foreground/50 mt-2 text-center">Enter to send · Shift+Enter for a new line</p>

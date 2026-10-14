@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { MessageSquare, Plus, Trash2, Search, ArrowUpRight } from "lucide-react";
+import { MessageSquare, Plus, Search, ArrowUpRight, Pin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,17 +8,20 @@ import { useState } from "react";
 import {
   useListOpenaiConversations,
   useCreateOpenaiConversation,
-  useDeleteOpenaiConversation,
   getListOpenaiConversationsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useUser } from "@clerk/react";
+import { useConversationPins } from "@/lib/conversation-pins";
+import ConversationActionsMenu from "@/components/conversation-actions-menu";
 
 export default function ChatListPage() {
   const { data: conversations, isLoading } = useListOpenaiConversations();
   const createConversation = useCreateOpenaiConversation();
-  const deleteConversation = useDeleteOpenaiConversation();
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
+  const { user } = useUser();
+  const { pinnedIds, togglePin } = useConversationPins(user?.id);
   const [search, setSearch] = useState("");
 
   async function handleNew() {
@@ -27,14 +30,9 @@ export default function ChatListPage() {
     setLocation(`/chat/${conv.id}`);
   }
 
-  async function handleDelete(e: React.MouseEvent, id: number) {
-    e.preventDefault();
-    e.stopPropagation();
-    await deleteConversation.mutateAsync({ id });
-    queryClient.invalidateQueries({ queryKey: getListOpenaiConversationsQueryKey() });
-  }
-
-  const filtered = conversations?.filter((c) => c.title.toLowerCase().includes(search.toLowerCase())) ?? [];
+  const filtered = (conversations ?? [])
+    .filter((c) => c.title.toLowerCase().includes(search.toLowerCase()))
+    .sort((left, right) => Number(pinnedIds.has(right.id)) - Number(pinnedIds.has(left.id)));
 
   return (
     <div className="p-5 sm:p-8 max-w-4xl mx-auto">
@@ -62,15 +60,21 @@ export default function ChatListPage() {
             <div className="flex items-center gap-4 min-w-0">
               <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0"><MessageSquare className="w-4 h-4 text-primary" /></div>
               <div className="min-w-0">
-                <p className="text-sm font-medium text-foreground group-hover:text-primary transition-colors truncate">{conv.title}</p>
+                <p className="flex items-center gap-1.5 text-sm font-medium text-foreground group-hover:text-primary transition-colors truncate">
+                  {pinnedIds.has(conv.id) && <Pin className="h-3 w-3 shrink-0 text-primary" />}
+                  <span className="truncate">{conv.title}</span>
+                </p>
                 <p className="text-xs text-muted-foreground mt-1">{new Date(conv.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</p>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <ArrowUpRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-primary transition-colors hidden sm:block" />
-              <Button size="icon" variant="ghost" onClick={(e) => handleDelete(e, conv.id)} className="text-muted-foreground hover:text-destructive h-9 w-9" data-testid={`button-delete-conv-${conv.id}`} aria-label="Delete conversation">
-                <Trash2 className="w-3.5 h-3.5" />
-              </Button>
+              <ConversationActionsMenu
+                conversationId={conv.id}
+                title={conv.title}
+                pinned={pinnedIds.has(conv.id)}
+                onTogglePin={() => togglePin(conv.id)}
+              />
             </div>
           </motion.div>
         )) : (

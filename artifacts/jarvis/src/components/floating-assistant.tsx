@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { Mic, X, Sparkles, MessageSquare, Brain, ListChecks, Settings } from "lucide-react";
+import { Mic, X, Sparkles, MessageSquare, Brain, Settings } from "lucide-react";
 import { Link } from "wouter";
 import WakeWordOverlay from "./wake-word-overlay";
 
 const quickLinks = [
   { icon: MessageSquare, label: "New Chat", href: "/chat" },
   { icon: Brain, label: "Memory", href: "/memories" },
-  { icon: ListChecks, label: "Routines", href: "/routines" },
   { icon: Settings, label: "Settings", href: "/settings" },
 ];
 

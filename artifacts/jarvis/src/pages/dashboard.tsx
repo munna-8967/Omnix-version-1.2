@@ -1,12 +1,16 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useUser } from "@clerk/react";
 import { useLocation } from "wouter";
-import { Sparkles, Mic, Brain, Zap, MessageSquare } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowUp, Sparkles, Mic, Brain, Zap, MessageSquare } from "lucide-react";
 import {
   useGetDashboardStats,
   useCreateOpenaiConversation,
+  getListOpenaiConversationsQueryKey,
 } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
+import { Textarea } from "@/components/ui/textarea";
+import { savePendingChatPrompt } from "@/lib/pending-chat-prompt";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type OrbState = "idle" | "listening" | "thinking" | "responding" | "executing";
@@ -112,9 +116,12 @@ function OmniOrb({ state, onTap }: { state: OrbState; onTap: () => void }) {
       <div className="absolute rounded-full pointer-events-none" style={{
         inset: 44, border: `1px solid ${cfg.ringColor}0.35)`,
       }} />
-      <div
+      <button
+        type="button"
         onClick={onTap}
-        className="absolute rounded-full cursor-pointer select-none"
+        disabled={state !== "idle" && state !== "listening"}
+        aria-label={state === "listening" ? "Stop listening" : state === "idle" ? "Start voice conversation" : STATE_CONFIG[state].label}
+        className="absolute rounded-full cursor-pointer select-none disabled:cursor-default"
         style={{
            inset: 62,
           background: cfg.core,
@@ -153,7 +160,7 @@ function OmniOrb({ state, onTap }: { state: OrbState; onTap: () => void }) {
 }
 
 // ─── Time-aware greeting ──────────────────────────────────────────────────────
-function buildThoughts(firstName: string, hour: number, totalMemories: number, totalConversations: number): string[] {
+function buildGreeting(firstName: string, hour: number, totalConversations: number): string {
   const greeting = hour < 10
     ? `Good morning, ${firstName}. How would you like to begin?`
     : hour < 13
@@ -164,13 +171,7 @@ function buildThoughts(firstName: string, hour: number, totalMemories: number, t
     ? `Evening, ${firstName}. The day is winding down.`
     : `Late night, ${firstName}. I'm here.`;
 
-  const lines = [greeting];
-  if (totalMemories > 0)
-    lines.push(`I hold ${totalMemories} memor${totalMemories === 1 ? "y" : "ies"} about you. Getting to know you better every day.`);
-  else
-    lines.push("Start a conversation and I'll begin learning what matters to you.");
-
-  return lines.slice(0, 2);
+  return greeting;
 }
 
 // ─── Web commands ─────────────────────────────────────────────────────────────
@@ -193,21 +194,50 @@ export default function DashboardPage() {
 
   const [orbState, setOrbState]     = useState<OrbState>("idle");
   const [transcript, setTranscript] = useState("");
-  const [showInput, setShowInput]   = useState(false);
   const [textInput, setTextInput]   = useState("");
+  const [isStartingChat, setIsStartingChat] = useState(false);
   const recRef = useRef<{ stop: () => void } | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
 
   const firstName = user?.firstName ?? user?.emailAddresses?.[0]?.emailAddress?.split("@")[0] ?? "there";
   const hour = new Date().getHours();
 
   const { data: stats }         = useGetDashboardStats();
   const { mutateAsync: createConversation } = useCreateOpenaiConversation();
+  const queryClient = useQueryClient();
 
-  const thoughts = buildThoughts(
-    firstName, hour,
-    stats?.totalMemories ?? 0,
+  const greeting = buildGreeting(
+    firstName,
+    hour,
     stats?.totalConversations ?? 0,
   );
+
+  const startConversation = useCallback(async (text: string) => {
+    const initialMessage = text.trim();
+    if (!initialMessage || isStartingChat) return;
+
+    setIsStartingChat(true);
+    const firstLine = initialMessage.split(/\r?\n/, 1)[0].replace(/\s+/g, " ").trim();
+    const title = firstLine.length > 64 ? `${firstLine.slice(0, 63).trimEnd()}…` : firstLine;
+    try {
+      const conversation = await createConversation({ data: { title: title || "New conversation" } });
+      await queryClient.invalidateQueries({ queryKey: getListOpenaiConversationsQueryKey() });
+      if (!savePendingChatPrompt(conversation.id, initialMessage)) {
+        toast({
+          title: "Conversation created",
+          description: "Your browser could not pass the message to chat. Please send it again there.",
+          variant: "destructive",
+        });
+      }
+      setTextInput("");
+      navigate(`/chat/${conversation.id}`);
+    } catch {
+      setOrbState("idle");
+      toast({ title: "Error", description: "Could not start a conversation.", variant: "destructive" });
+    } finally {
+      setIsStartingChat(false);
+    }
+  }, [createConversation, isStartingChat, navigate, queryClient, toast]);
 
   // ── Voice ──────────────────────────────────────────────────────────────────
   const processCommand = useCallback(async (text: string) => {
@@ -222,15 +252,9 @@ export default function DashboardPage() {
       }
     }
     setOrbState("responding");
-    try {
-      const conv = await createConversation({ data: { title: text.slice(0, 64) || "Voice conversation" } });
-      navigate(`/chat/${conv.id}`);
-    } catch {
-      toast({ title: "Error", description: "Could not start a conversation.", variant: "destructive" });
-      setOrbState("idle");
-    }
+    await startConversation(text);
     setTranscript("");
-  }, [createConversation, navigate, toast]);
+  }, [startConversation, toast]);
 
   const handleOrbTap = useCallback(() => {
     if (orbState === "listening") {
@@ -259,7 +283,11 @@ export default function DashboardPage() {
     };
     const SpeechRec = Win.SpeechRecognition || Win.webkitSpeechRecognition;
 
-    if (!SpeechRec) { setShowInput(true); return; }
+    if (!SpeechRec) {
+      composerRef.current?.focus();
+      toast({ title: "Speech input isn't available", description: "Type your message in the composer below." });
+      return;
+    }
 
     setOrbState("listening");
     setTranscript("");
@@ -280,7 +308,7 @@ export default function DashboardPage() {
     rec.onerror = () => { setOrbState("idle"); setTranscript(""); recRef.current = null; };
     rec.onend = () => {};
     rec.start();
-  }, [orbState, transcript, processCommand]);
+  }, [orbState, transcript, processCommand, toast]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -293,72 +321,76 @@ export default function DashboardPage() {
   }, [orbState, handleOrbTap]);
 
   return (
-    <div className="h-full overflow-auto flex flex-col relative" style={{
-      background: "radial-gradient(ellipse at 50% 0%, rgba(124,58,237,0.07) 0%, transparent 55%)",
-    }}>
-
-      {/* ── Status bar ── */}
-      <div className="flex items-center justify-between px-4 sm:px-8 pt-5 sm:pt-7 pb-2 animate-fade-in">
-        <div className="flex items-center gap-2.5">
-          <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="text-xs text-muted-foreground tracking-[0.2em] uppercase">Omni · Online</span>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-5 text-center sm:px-8">
+        <div className="mb-2 flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
+            <Sparkles className="h-5 w-5 text-primary" />
+          </span>
+          <h1 className="text-2xl font-semibold tracking-[0.24em] text-foreground sm:text-3xl">OMNIX</h1>
         </div>
-      </div>
+        <p className="mb-5 text-sm tracking-wide text-muted-foreground">Think clearly. Move forward.</p>
+        <p className="mb-2 max-w-xl text-base font-medium text-foreground/85 sm:text-lg">{greeting}</p>
 
-      {/* ── ORB HERO ── */}
-      <div className="flex flex-col items-center justify-center pt-4 sm:pt-8 pb-8 sm:pb-10 px-4 sm:px-8 animate-fade-in">
-        <OmniOrb state={orbState} onTap={handleOrbTap} />
-
-        <div className="mt-7 text-center space-y-2">
-          <h2 className="max-w-2xl text-2xl font-black tracking-tight sm:text-3xl">
-            <span className="gradient-text">{thoughts[0]}</span>
-          </h2>
-          <div className="h-6 flex items-center justify-center">
-            {transcript && orbState !== "idle" ? (
-              <p className="text-sm font-medium px-3 py-0.5 rounded-full"
-                style={{ color: STATE_CONFIG[orbState].labelColor, background: `${STATE_CONFIG[orbState].glow.replace("0.55", "0.08")}` }}>
-                "{transcript}"
-              </p>
-            ) : (
-              <p className="text-sm transition-all duration-500" style={{ color: STATE_CONFIG[orbState].labelColor }}>
-                {STATE_CONFIG[orbState].label}
-              </p>
-            )}
-          </div>
-          {orbState === "idle" && (
-            <p className="text-xs text-muted-foreground/40 tracking-widest uppercase">
-              tap orb · press space · or{" "}
-              <button onClick={() => setShowInput(v => !v)} className="underline hover:text-muted-foreground transition-colors">
-                type
-              </button>
+        <div className="mt-1">
+          <OmniOrb state={orbState} onTap={handleOrbTap} />
+        </div>
+        <div className="min-h-10 max-w-full px-3">
+          {transcript && orbState !== "idle" ? (
+            <p
+              className="max-w-[min(80vw,32rem)] truncate rounded-full px-3 py-1 text-sm font-medium"
+              style={{ color: STATE_CONFIG[orbState].labelColor, background: STATE_CONFIG[orbState].glow.replace("0.55", "0.08") }}
+            >
+              “{transcript}”
             </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">{STATE_CONFIG[orbState].label}</p>
           )}
         </div>
-
-        {showInput && orbState === "idle" && (
-          <div className="mt-5 w-full max-w-sm animate-slide-up">
-            <input
-              autoFocus
-              className="w-full bg-white/[0.04] border border-primary/25 rounded-2xl px-5 py-3 text-sm text-foreground placeholder:text-muted-foreground/35 focus:outline-none focus:border-primary/60 text-center"
-              placeholder={`Ask Omni, ${firstName}…`}
-              value={textInput}
-              onChange={e => setTextInput(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === "Enter" && textInput.trim()) {
-                  setTranscript(textInput);
-                  setOrbState("thinking");
-                  setShowInput(false);
-                  const q = textInput;
-                  setTextInput("");
-                  setTimeout(() => processCommand(q), 300);
-                }
-                if (e.key === "Escape") { setShowInput(false); setTextInput(""); }
-              }}
-            />
-          </div>
+        {orbState === "idle" && (
+          <p className="mt-1 text-[11px] text-muted-foreground/55">Tap the presence orb or press Space to speak</p>
         )}
       </div>
 
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void processCommand(textInput);
+        }}
+        className="shrink-0 border-t border-border/70 bg-background/90 px-3 pt-3 backdrop-blur-xl sm:px-6"
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 0.75rem)" }}
+      >
+        <div className="mx-auto w-full max-w-3xl">
+          <div className="flex items-end gap-2 rounded-2xl border border-border bg-card/80 p-2 shadow-lg shadow-black/10 transition-colors focus-within:border-primary/40">
+            <Textarea
+              ref={composerRef}
+              aria-label="Start a conversation with Omni"
+              value={textInput}
+              onChange={(event) => setTextInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void processCommand(textInput);
+                }
+              }}
+              placeholder={`Message Omni…`}
+              disabled={isStartingChat}
+              rows={1}
+              className="max-h-36 min-h-11 resize-none border-0 bg-transparent px-3 py-3 text-sm shadow-none focus-visible:ring-0"
+              style={{ fieldSizing: "content" } as React.CSSProperties}
+            />
+            <button
+              type="submit"
+              disabled={!textInput.trim() || isStartingChat}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label="Send message"
+            >
+              {isStartingChat ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <ArrowUp className="h-5 w-5" />}
+            </button>
+          </div>
+          <p className="mt-2 text-center text-[10px] text-muted-foreground/50">Enter to send · Shift+Enter for a new line</p>
+        </div>
+      </form>
     </div>
   );
 }
