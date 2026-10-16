@@ -21,58 +21,12 @@ import {
 } from "../../lib/openrouter";
 import { voiceChatStream, ensureCompatibleFormat } from "@workspace/integrations-openai-ai-server/audio";
 import { logger } from "../../lib/logger";
+import {
+  buildTimestampedChatHistory,
+  createTimestampFilter,
+} from "../../lib/timestampFilter";
 
 const router: IRouter = Router();
-
-const AI_TIMESTAMP_MARKER = "[Sent at:";
-const AI_TIMESTAMP_MARKER_PATTERN =
-  /\[Sent at:\s*[^\]]+\]\s*/g;
-
-function createAiResponseTimestampFilter() {
-  let pending = "";
-
-  function drainPending(): string {
-    let output = "";
-
-    while (pending) {
-      AI_TIMESTAMP_MARKER_PATTERN.lastIndex = 0;
-      const match = AI_TIMESTAMP_MARKER_PATTERN.exec(pending);
-
-      if (match) {
-        output += pending.slice(0, match.index);
-        pending = pending.slice(match.index + match[0].length);
-        continue;
-      }
-
-      const partialMarkerIndex = pending.indexOf(AI_TIMESTAMP_MARKER);
-
-      if (partialMarkerIndex >= 0) {
-        output += pending.slice(0, partialMarkerIndex);
-        pending = pending.slice(partialMarkerIndex);
-        return output;
-      } else {
-        output += pending;
-        pending = "";
-      }
-    }
-
-    return output;
-  }
-
-  return {
-    push(content: string) {
-      pending += content;
-      return drainPending();
-    },
-    flush() {
-      const output = pending.startsWith(AI_TIMESTAMP_MARKER)
-        ? ""
-        : pending.replace(AI_TIMESTAMP_MARKER_PATTERN, "");
-      pending = "";
-      return output;
-    },
-  };
-}
 
 router.get("/conversations", requireAuth(), async (req, res) => {
 const userId = getAuth(req).userId!;
@@ -214,12 +168,16 @@ const systemPrompt = getSystemPrompt(
 );
 
 const chatMessages: { role: "system" | "user" | "assistant"; content: string }[] = [
-{ role: "system", content: systemPrompt },
-...history.map((m) => ({
-  role: m.role as "user" | "assistant",
-  content: `[Sent at: ${m.createdAt.toISOString()}]\n${m.content}`,
-})),
-{ role: "user", content: `[Sent at: ${currentTimestamp}]\n${body.content}` },
+  { role: "system", content: systemPrompt },
+  ...buildTimestampedChatHistory(
+    history.map((message) => ({
+      role: message.role as "user" | "assistant",
+      content: message.content,
+      createdAt: message.createdAt,
+    })),
+    currentTimestamp,
+    body.content,
+  ),
 ];
 
 res.setHeader("Content-Type", "text/event-stream");
@@ -232,7 +190,7 @@ let responseCompleted = false;
 for (let modelIndex = 0; modelIndex < CHAT_MODELS.length; modelIndex += 1) {
   const model = CHAT_MODELS[modelIndex];
   let modelStreamedContent = false;
-  const responseTimestampFilter = createAiResponseTimestampFilter();
+  const responseTimestampFilter = createTimestampFilter();
 
   try {
   const aiStart = Date.now();
