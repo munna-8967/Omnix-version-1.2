@@ -250,6 +250,21 @@ res.setHeader("Cache-Control", "no-cache");
 res.setHeader("Connection", "keep-alive");
 timing.mark("sse_response_started");
 
+const keepAliveInterval = setInterval(() => {
+  if (res.destroyed || res.writableEnded) {
+    clearInterval(keepAliveInterval);
+    return;
+  }
+
+  // SSE comments keep idle streaming connections alive without changing the
+  // data events consumed by the existing chat client.
+  res.write(": keep-alive\n\n");
+}, 15_000);
+res.once("finish", () => clearInterval(keepAliveInterval));
+res.once("close", () => clearInterval(keepAliveInterval));
+res.write(": keep-alive\n\n");
+timing.mark("sse_keepalive_started", { intervalMs: 15_000 });
+
 let fullResponse = "";
 let responseCompleted = false;
 let firstTextWritten = false;
