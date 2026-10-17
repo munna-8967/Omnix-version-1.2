@@ -272,15 +272,23 @@ let totalVisibleChunks = 0;
 
 for (let modelIndex = 0; modelIndex < CHAT_MODELS.length; modelIndex += 1) {
   const model = CHAT_MODELS[modelIndex];
+  const modelAttemptId = modelIndex + 1;
   const modelAttemptStartedAt = timing.now();
   let modelStreamedContent = false;
   let modelVisibleChunks = 0;
+  let rawChunkCount = 0;
+  let contentBearingChunksBeforeFirstVisibleText = 0;
+  let reasoningBearingChunksBeforeFirstVisibleText = 0;
+  let firstRawChunkObserved = false;
+  let firstContentChunkObserved = false;
+  let firstReasoningChunkObserved = false;
   const responseTimestampFilter = createTimestampFilter();
 
   try {
   timing.mark("model_attempt_started", {
     fallbackIndex: modelIndex,
     isFallback: modelIndex > 0,
+    modelAttemptId,
     model,
   });
 
@@ -296,7 +304,59 @@ for (let modelIndex = 0; modelIndex < CHAT_MODELS.length; modelIndex += 1) {
   });
 
 for await (const chunk of stream) {
+  rawChunkCount += 1;
+  const chunkIndex = rawChunkCount;
+  const delta = chunk.choices[0]?.delta;
   const content = chunk.choices[0]?.delta?.content;
+  const deltaWithReasoning = delta as
+    | (typeof delta & {
+        reasoning?: unknown;
+        reasoning_details?: unknown;
+      })
+    | undefined;
+  const hasVisibleContent =
+    typeof content === "string" && content.length > 0;
+  const reasoning = deltaWithReasoning?.reasoning;
+  const reasoningDetails = deltaWithReasoning?.reasoning_details;
+  const hasReasoning =
+    (typeof reasoning === "string" && reasoning.length > 0) ||
+    (Array.isArray(reasoningDetails) && reasoningDetails.length > 0);
+
+  timing.mark("provider_chunk_observed", {
+    chunkIndex,
+    hasContent: hasVisibleContent,
+    hasReasoning,
+    modelAttemptId,
+  });
+
+  if (!firstRawChunkObserved) {
+    firstRawChunkObserved = true;
+    timing.mark("provider_first_raw_chunk", {
+      chunkIndex,
+      durationMs: timing.durationMs(modelAttemptStartedAt),
+      hasContent: hasVisibleContent,
+      hasReasoning,
+      modelAttemptId,
+    });
+  }
+
+  if (hasVisibleContent && !firstContentChunkObserved) {
+    firstContentChunkObserved = true;
+    timing.mark("provider_first_content_chunk", {
+      chunkIndex,
+      durationMs: timing.durationMs(modelAttemptStartedAt),
+      modelAttemptId,
+    });
+  }
+
+  if (hasReasoning && !firstReasoningChunkObserved) {
+    firstReasoningChunkObserved = true;
+    timing.mark("provider_first_reasoning_chunk", {
+      chunkIndex,
+      durationMs: timing.durationMs(modelAttemptStartedAt),
+      modelAttemptId,
+    });
+  }
 
   if (content) {
     const cleanContent = responseTimestampFilter.push(content);
@@ -304,8 +364,11 @@ for await (const chunk of stream) {
       if (!firstTextWritten) {
         firstTextWritten = true;
         timing.mark("first_text_written", {
+          contentBearingChunksBeforeFirstVisibleText,
           durationMs: timing.durationMs(modelAttemptStartedAt),
           model,
+          modelAttemptId,
+          reasoningBearingChunksBeforeFirstVisibleText,
         });
       }
       modelStreamedContent = true;
@@ -315,6 +378,11 @@ for await (const chunk of stream) {
       res.write(`data: ${JSON.stringify({ content: cleanContent })}\n\n`);
     }
   }
+
+  if (!firstTextWritten) {
+    if (hasVisibleContent) contentBearingChunksBeforeFirstVisibleText += 1;
+    if (hasReasoning) reasoningBearingChunksBeforeFirstVisibleText += 1;
+  }
 }
 
     const trailingContent = responseTimestampFilter.flush();
@@ -322,8 +390,11 @@ for await (const chunk of stream) {
       if (!firstTextWritten) {
         firstTextWritten = true;
         timing.mark("first_text_written", {
+          contentBearingChunksBeforeFirstVisibleText,
           durationMs: timing.durationMs(modelAttemptStartedAt),
           model,
+          modelAttemptId,
+          reasoningBearingChunksBeforeFirstVisibleText,
         });
       }
       modelStreamedContent = true;
@@ -333,9 +404,13 @@ for await (const chunk of stream) {
       res.write(`data: ${JSON.stringify({ content: trailingContent })}\n\n`);
     }
     timing.mark("model_stream_completed", {
+      contentBearingChunksBeforeFirstVisibleText,
       durationMs: timing.durationMs(modelAttemptStartedAt),
       hasVisibleText: modelStreamedContent,
       model,
+      modelAttemptId,
+      rawChunkCount,
+      reasoningBearingChunksBeforeFirstVisibleText,
       visibleChunks: modelVisibleChunks,
     });
 
