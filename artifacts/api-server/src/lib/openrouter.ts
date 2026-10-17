@@ -1,4 +1,77 @@
 import OpenAI from "openai";
+import { performance } from "node:perf_hooks";
+import {
+  fetch as openAiFetch,
+  type RequestInfo,
+  type RequestInit,
+} from "openai/_shims/index";
+import {
+  markCurrentChatTiming,
+  nextOpenRouterHttpAttempt,
+} from "./chatTiming";
+
+function getModelFromRequestBody(body: unknown): string | undefined {
+  if (typeof body !== "string") return undefined;
+
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      "model" in parsed &&
+      typeof parsed.model === "string"
+    ) {
+      return parsed.model;
+    }
+  } catch {
+    // The body is not logged; timing remains useful if it cannot be parsed.
+  }
+
+  return undefined;
+}
+
+const timingFetch: typeof openAiFetch = async (
+  input: RequestInfo,
+  init?: RequestInit,
+) => {
+  const httpAttempt = nextOpenRouterHttpAttempt();
+  const model = getModelFromRequestBody(init?.body);
+  const startedAt = performance.now();
+
+  if (httpAttempt !== undefined) {
+    markCurrentChatTiming("openrouter_http_attempt_started", {
+      httpAttempt,
+      method: init?.method ?? "POST",
+      model,
+    });
+  }
+
+  try {
+    const response = await openAiFetch(input, init);
+
+    if (httpAttempt !== undefined) {
+      markCurrentChatTiming("openrouter_http_response_headers", {
+        durationMs: Math.max(0, Math.round(performance.now() - startedAt)),
+        httpAttempt,
+        model,
+        statusCode: response.status,
+      });
+    }
+
+    return response;
+  } catch (error) {
+    if (httpAttempt !== undefined) {
+      markCurrentChatTiming("openrouter_http_failed", {
+        durationMs: Math.max(0, Math.round(performance.now() - startedAt)),
+        errorType: error instanceof Error ? error.name : typeof error,
+        httpAttempt,
+        model,
+      });
+    }
+
+    throw error;
+  }
+};
 
 if (!process.env.OPENROUTER_API_KEY) {
   throw new Error("OPENROUTER_API_KEY must be set.");
@@ -11,6 +84,7 @@ if (!process.env.OPENROUTER_API_KEY) {
 export const openrouter = new OpenAI({
   apiKey: process.env.OPENROUTER_API_KEY,
   baseURL: "https://openrouter.ai/api/v1",
+  fetch: timingFetch,
   defaultHeaders: {
     "HTTP-Referer": "https://omnix.app",
     "X-Title": "OMNIX",

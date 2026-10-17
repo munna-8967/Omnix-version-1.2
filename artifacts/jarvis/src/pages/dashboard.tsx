@@ -11,6 +11,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { savePendingChatPrompt } from "@/lib/pending-chat-prompt";
+import { createChatTimingUi } from "@/lib/chat-timing";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type OrbState = "idle" | "listening" | "thinking" | "responding" | "executing";
@@ -216,13 +217,25 @@ export default function DashboardPage() {
     const initialMessage = text.trim();
     if (!initialMessage || isStartingChat) return;
 
+    const timing = createChatTimingUi();
+    timing.mark("home_chat_submitted");
     setIsStartingChat(true);
     const firstLine = initialMessage.split(/\r?\n/, 1)[0].replace(/\s+/g, " ").trim();
     const title = firstLine.length > 64 ? `${firstLine.slice(0, 63).trimEnd()}…` : firstLine;
     try {
+      const conversationCreateStartedAt = timing.now();
       const conversation = await createConversation({ data: { title: title || "New conversation" } });
+      timing.mark("conversation_created", {
+        durationMs: timing.durationMs(conversationCreateStartedAt),
+      });
+      const conversationListRefreshStartedAt = timing.now();
       await queryClient.invalidateQueries({ queryKey: getListOpenaiConversationsQueryKey() });
-      if (!savePendingChatPrompt(conversation.id, initialMessage)) {
+      timing.mark("conversation_list_refresh_completed", {
+        durationMs: timing.durationMs(conversationListRefreshStartedAt),
+      });
+      const promptHandoffSaved = savePendingChatPrompt(conversation.id, initialMessage);
+      timing.mark("pending_prompt_handoff", { saved: promptHandoffSaved });
+      if (!promptHandoffSaved) {
         toast({
           title: "Conversation created",
           description: "Your browser could not pass the message to chat. Please send it again there.",
@@ -230,11 +243,14 @@ export default function DashboardPage() {
         });
       }
       setTextInput("");
+      timing.mark("chat_navigation_started");
       navigate(`/chat/${conversation.id}`);
     } catch {
+      timing.mark("home_chat_start_failed");
       setOrbState("idle");
       toast({ title: "Error", description: "Could not start a conversation.", variant: "destructive" });
     } finally {
+      timing.mark("home_chat_start_finished");
       setIsStartingChat(false);
     }
   }, [createConversation, isStartingChat, navigate, queryClient, toast]);

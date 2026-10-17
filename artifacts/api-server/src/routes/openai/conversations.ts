@@ -25,8 +25,44 @@ import {
   buildTimestampedChatHistory,
   createTimestampFilter,
 } from "../../lib/timestampFilter";
+import {
+  createChatTiming,
+  runWithChatTiming,
+  type ChatTiming,
+} from "../../lib/chatTiming";
 
 const router: IRouter = Router();
+
+function chatTimingMiddleware(
+  req: Parameters<Parameters<typeof router.post>[1]>[0],
+  res: Parameters<Parameters<typeof router.post>[1]>[1],
+  next: Parameters<Parameters<typeof router.post>[1]>[2],
+) {
+  const clientTimingId = req.get("x-chat-timing-id");
+  const requestId =
+    clientTimingId &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      clientTimingId,
+    )
+      ? clientTimingId
+      : undefined;
+  const timing = createChatTiming((fields, message) => {
+    req.log.info(fields, message);
+  }, requestId);
+  res.locals.chatTiming = timing;
+  timing.mark("request_received", {
+    method: req.method,
+    route: "POST /api/openai/conversations/:id/messages",
+  });
+  res.once("finish", () => {
+    timing.mark("response_finished", { statusCode: res.statusCode });
+  });
+  res.once("close", () => {
+    if (!res.writableFinished) timing.mark("response_closed_early");
+  });
+
+  return runWithChatTiming(timing, next);
+}
 
 router.get("/conversations", requireAuth(), async (req, res) => {
 const userId = getAuth(req).userId!;
@@ -109,46 +145,67 @@ const msgs = await db
 res.json(msgs.map((m) => ({ id: m.id, conversationId: m.conversationId, role: m.role, content: m.content, createdAt: m.createdAt })));
 });
 
-router.post("/conversations/:id/messages", requireAuth(), async (req, res) => {
-  console.log("🔥🔥🔥 OMNIX ROUTE REACHED 🔥🔥🔥");
-const requestStart = Date.now();
+router.post("/conversations/:id/messages", chatTimingMiddleware, requireAuth(), async (req, res) => {
+const timing = res.locals.chatTiming as ChatTiming;
+timing.mark("route_handler_started");
+const validationStartedAt = timing.now();
 const currentTimestamp = new Date().toISOString();
-console.log("[OMNIX TIMING] 1. Request received");
 
   const userId = getAuth(req).userId!;
   const { id } = SendOpenaiMessageParams.parse({
     id: Number(req.params.id),
   });
   const body = SendOpenaiMessageBody.parse(req.body);
+  timing.mark("request_validated", {
+    durationMs: timing.durationMs(validationStartedAt),
+    messageCharacters: body.content.length,
+  });
 let conv: typeof conversations.$inferSelect | undefined;
 let history: typeof messages.$inferSelect[] = [];
 let userSettings: typeof userSettingsTable.$inferSelect | undefined;
 
 try {
+const conversationLookupStartedAt = timing.now();
 conv = await db.query.conversations.findFirst({
 where: and(eq(conversations.id, id), eq(conversations.userId, userId)),
 });
 if (!conv) {
+timing.mark("conversation_lookup_completed", {
+  durationMs: timing.durationMs(conversationLookupStartedAt),
+  found: false,
+});
 res.status(404).json({ error: "Conversation not found" });
 return;
 }
+timing.mark("conversation_lookup_completed", {
+  durationMs: timing.durationMs(conversationLookupStartedAt),
+  found: true,
+});
 
+const historyLoadStartedAt = timing.now();
 history = await db
   .select()
   .from(messages)
   .where(eq(messages.conversationId, id))
   .orderBy(messages.createdAt);
+timing.mark("history_loaded", {
+  durationMs: timing.durationMs(historyLoadStartedAt),
+  messageCount: history.length,
+});
 
-  console.log(
-  "[OMNIX TIMING] 2. DB/history finished:",
-  Date.now() - requestStart,
-  "ms"
-);
-
+const userMessageInsertStartedAt = timing.now();
 await db.insert(messages).values({ conversationId: id, role: "user", content: body.content });
+timing.mark("user_message_insert_completed", {
+  durationMs: timing.durationMs(userMessageInsertStartedAt),
+});
 
+const userSettingsLoadStartedAt = timing.now();
 userSettings = await db.query.userSettingsTable.findFirst({
   where: (t, { eq }) => eq(t.userId, userId),
+});
+timing.mark("user_settings_loaded", {
+  durationMs: timing.durationMs(userSettingsLoadStartedAt),
+  found: Boolean(userSettings),
 });
 
 } catch (err) {
@@ -179,23 +236,38 @@ const chatMessages: { role: "system" | "user" | "assistant"; content: string }[]
     body.content,
   ),
 ];
+timing.mark("prompt_prepared", {
+  historyMessageCount: history.length,
+  messageCount: chatMessages.length,
+  promptCharacterCount: chatMessages.reduce(
+    (total, message) => total + message.content.length,
+    0,
+  ),
+});
 
 res.setHeader("Content-Type", "text/event-stream");
 res.setHeader("Cache-Control", "no-cache");
 res.setHeader("Connection", "keep-alive");
+timing.mark("sse_response_started");
 
 let fullResponse = "";
 let responseCompleted = false;
+let firstTextWritten = false;
+let totalVisibleChunks = 0;
 
 for (let modelIndex = 0; modelIndex < CHAT_MODELS.length; modelIndex += 1) {
   const model = CHAT_MODELS[modelIndex];
+  const modelAttemptStartedAt = timing.now();
   let modelStreamedContent = false;
+  let modelVisibleChunks = 0;
   const responseTimestampFilter = createTimestampFilter();
 
   try {
-  const aiStart = Date.now();
-
-  console.log("[OMNIX TIMING] 3. OpenRouter request started");
+  timing.mark("model_attempt_started", {
+    fallbackIndex: modelIndex,
+    isFallback: modelIndex > 0,
+    model,
+  });
 
   const stream = await openrouter.chat.completions.create({
     model,
@@ -203,26 +275,27 @@ for (let modelIndex = 0; modelIndex < CHAT_MODELS.length; modelIndex += 1) {
     messages: chatMessages,
     stream: true,
   });
-
-    let firstChunkReceived = false;
+  timing.mark("provider_stream_opened", {
+    durationMs: timing.durationMs(modelAttemptStartedAt),
+    model,
+  });
 
 for await (const chunk of stream) {
-  if (!firstChunkReceived) {
-    firstChunkReceived = true;
-
-    console.log(
-      "[OMNIX TIMING] 4. First model chunk:",
-      Date.now() - aiStart,
-      "ms"
-    );
-  }
-
   const content = chunk.choices[0]?.delta?.content;
 
   if (content) {
     const cleanContent = responseTimestampFilter.push(content);
     if (cleanContent) {
+      if (!firstTextWritten) {
+        firstTextWritten = true;
+        timing.mark("first_text_written", {
+          durationMs: timing.durationMs(modelAttemptStartedAt),
+          model,
+        });
+      }
       modelStreamedContent = true;
+      modelVisibleChunks += 1;
+      totalVisibleChunks += 1;
       fullResponse += cleanContent;
       res.write(`data: ${JSON.stringify({ content: cleanContent })}\n\n`);
     }
@@ -231,12 +304,33 @@ for await (const chunk of stream) {
 
     const trailingContent = responseTimestampFilter.flush();
     if (trailingContent) {
+      if (!firstTextWritten) {
+        firstTextWritten = true;
+        timing.mark("first_text_written", {
+          durationMs: timing.durationMs(modelAttemptStartedAt),
+          model,
+        });
+      }
       modelStreamedContent = true;
+      modelVisibleChunks += 1;
+      totalVisibleChunks += 1;
       fullResponse += trailingContent;
       res.write(`data: ${JSON.stringify({ content: trailingContent })}\n\n`);
     }
+    timing.mark("model_stream_completed", {
+      durationMs: timing.durationMs(modelAttemptStartedAt),
+      hasVisibleText: modelStreamedContent,
+      model,
+      visibleChunks: modelVisibleChunks,
+    });
 
     if (!modelStreamedContent) {
+      timing.mark("model_fallback_scheduled", {
+        fallbackIndex: modelIndex + 1,
+        model,
+        nextModel: CHAT_MODELS[modelIndex + 1],
+        reason: "empty_stream",
+      });
       logger.error(
         { conversationId: id, model, nextModel: CHAT_MODELS[modelIndex + 1] },
         "OpenRouter model returned no useful content",
@@ -248,6 +342,21 @@ for await (const chunk of stream) {
     break;
   } catch (err) {
     const retryable = !modelStreamedContent && isRetryableOpenRouterError(err);
+    timing.mark("model_attempt_failed", {
+      durationMs: timing.durationMs(modelAttemptStartedAt),
+      errorType: err instanceof Error ? err.name : typeof err,
+      model,
+      retryable,
+      statusCode: getOpenRouterErrorStatus(err),
+    });
+    if (retryable && CHAT_MODELS[modelIndex + 1]) {
+      timing.mark("model_fallback_scheduled", {
+        fallbackIndex: modelIndex + 1,
+        model,
+        nextModel: CHAT_MODELS[modelIndex + 1],
+        reason: "retryable_error",
+      });
+    }
     logger.error(
       {
         err,
@@ -264,25 +373,42 @@ for await (const chunk of stream) {
 }
 
 if (responseCompleted) {
+  const assistantSaveStartedAt = timing.now();
+  timing.mark("assistant_save_started");
   try {
     await db.insert(messages).values({
       conversationId: id,
       role: "assistant",
       content: fullResponse,
     });
+    timing.mark("assistant_save_completed", {
+      durationMs: timing.durationMs(assistantSaveStartedAt),
+      saved: true,
+    });
   } catch (dbErr) {
+    timing.mark("assistant_save_completed", {
+      durationMs: timing.durationMs(assistantSaveStartedAt),
+      errorType: dbErr instanceof Error ? dbErr.name : typeof dbErr,
+      saved: false,
+    });
     logger.error(
       { err: dbErr, conversationId: id },
       "Failed to save assistant message",
     );
   }
 } else {
+  timing.mark("provider_response_failed");
   res.write(
     `data: ${JSON.stringify({ error: "AI request failed" })}\n\n`,
   );
 }
 
+timing.mark("response_completion_started", {
+  success: responseCompleted,
+  visibleChunks: totalVisibleChunks,
+});
 res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+timing.mark("sse_done_sent", { success: responseCompleted });
 res.end();
 });
 router.post("/conversations/:id/voice-messages", requireAuth(), async (req, res) => {

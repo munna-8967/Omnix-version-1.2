@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useConversationPins } from "@/lib/conversation-pins";
 import { consumePendingChatPrompt } from "@/lib/pending-chat-prompt";
+import { createChatTimingUi } from "@/lib/chat-timing";
 import ConversationActionsMenu from "@/components/conversation-actions-menu";
 import { useLocation } from "wouter";
 
@@ -169,6 +170,8 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
   async function sendMessage(messageOverride?: string) {
     const userMsg = (messageOverride ?? input).trim();
     if (!userMsg || isSending) return;
+    const timing = createChatTimingUi();
+    timing.mark("send_submitted");
     const controller = new AbortController();
     sendAbortRef.current = controller;
     setInput("");
@@ -182,14 +185,31 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
     ]);
 
     try {
+      const authStartedAt = timing.now();
+      timing.mark("authentication_started");
       const token = await getToken();
+      timing.mark("authentication_completed", {
+        durationMs: timing.durationMs(authStartedAt),
+        tokenAvailable: Boolean(token),
+      });
       if (controller.signal.aborted) return;
       const url = getSendOpenaiMessageUrl(id);
+      const apiRequestStartedAt = timing.now();
+      timing.mark("api_request_started");
       const response = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Chat-Timing-Id": timing.timingId,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ content: userMsg }),
         signal: controller.signal,
+      });
+      timing.mark("api_response_headers_received", {
+        durationMs: timing.durationMs(apiRequestStartedAt),
+        hasBody: Boolean(response.body),
+        statusCode: response.status,
       });
 
       if (!response.ok || !response.body) throw new Error("Failed to send");
@@ -197,6 +217,10 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let fullContent = "";
+      let firstTextReceived = false;
+      let doneReceived = false;
+      const streamStartedAt = timing.now();
+      timing.mark("stream_read_started");
 
       outer: while (true) {
         const { done, value } = await reader.read();
@@ -210,6 +234,12 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
               toast({ title: "AI Error", description: data.error, variant: "destructive" });
             }
             if (data.content) {
+              if (!firstTextReceived) {
+                firstTextReceived = true;
+                timing.mark("first_text_received", {
+                  durationMs: timing.durationMs(apiRequestStartedAt),
+                });
+              }
               fullContent += data.content;
               setStreamedMessages((prev) => {
                 const updated = [...prev];
@@ -219,21 +249,42 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
               });
             }
             if (data.done) {
+              doneReceived = true;
+              timing.mark("stream_done_event_received", {
+                durationMs: timing.durationMs(streamStartedAt),
+              });
+              timing.mark("stream_processing_completed", {
+                durationMs: timing.durationMs(streamStartedAt),
+                doneReceived: true,
+                firstTextReceived,
+              });
               setStreamedMessages((prev) => {
                 const updated = [...prev];
                 const last = updated[updated.length - 1];
                 if (last?.role === "assistant") updated[updated.length - 1] = { ...last, streaming: false };
                 return updated;
               });
+              const refreshStartedAt = timing.now();
+              timing.mark("ui_refresh_started");
               await queryClient.refetchQueries({ queryKey: getGetOpenaiConversationQueryKey(id) });
+              timing.mark("ui_refresh_completed", {
+                durationMs: timing.durationMs(refreshStartedAt),
+              });
               setStreamedMessages([]);
               break outer;
             }
           } catch {}
         }
       }
+      if (!doneReceived) {
+        timing.mark("stream_ended_without_done", {
+          durationMs: timing.durationMs(streamStartedAt),
+          firstTextReceived,
+        });
+      }
     } catch {
       if (controller.signal.aborted) {
+        timing.mark("send_aborted");
         setStreamedMessages((prev) => {
           const updated = [...prev];
           const last = updated[updated.length - 1];
@@ -241,10 +292,14 @@ export default function ChatDetailPage({ id }: ChatDetailPageProps) {
           return updated;
         });
       } else {
+        timing.mark("send_failed");
         toast({ title: "Error", description: "Failed to send message.", variant: "destructive" });
         setStreamedMessages((prev) => prev.slice(0, -2));
       }
     } finally {
+      timing.mark("send_flow_finished", {
+        aborted: controller.signal.aborted,
+      });
       setIsSending(false);
       setCanStopGeneration(false);
       if (sendAbortRef.current === controller) sendAbortRef.current = null;
