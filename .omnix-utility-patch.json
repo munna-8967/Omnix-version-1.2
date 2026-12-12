@@ -1,0 +1,11 @@
+{
+  "backedUp": [
+    "artifacts/api-server/src/lib/titleGenerator.ts",
+    "artifacts/api-server/src/lib/memoryExtractor.ts"
+  ],
+  "created": [
+    "artifacts/api-server/src/lib/utilityModelCore.ts",
+    "artifacts/api-server/src/lib/utilityModel.ts",
+    "artifacts/api-server/test/utilityModelCore.test.ts"
+  ]
+}

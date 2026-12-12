@@ -1,0 +1,12 @@
+{
+  "backedUp": [
+    "artifacts/api-server/src/routes/memories.ts",
+    "artifacts/jarvis/src/pages/memories.tsx",
+    "artifacts/api-server/src/routes/openai/conversations.ts"
+  ],
+  "created": [
+    "artifacts/api-server/src/lib/memoryHelpers.ts",
+    "artifacts/api-server/src/lib/memoryExtractor.ts",
+    "artifacts/api-server/test/memoryHelpers.test.ts"
+  ]
+}

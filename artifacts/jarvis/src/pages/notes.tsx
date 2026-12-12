@@ -18,7 +18,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 
 export default function NotesPage() {
-  const { data: notes, isLoading } = useListNotes();
+  const { data: rawNotes, isLoading } = useListNotes();
+  const notes = Array.isArray(rawNotes) ? rawNotes : undefined;
   const createNote = useCreateNote();
   const updateNote = useUpdateNote();
   const deleteNote = useDeleteNote();

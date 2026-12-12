@@ -60,6 +60,7 @@ export default defineConfig({
   },
   server: {
     port,
+    proxy: { "/api": "http://localhost:8080" },
     strictPort: true,
     host: "0.0.0.0",
     allowedHosts: true,

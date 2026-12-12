@@ -22,6 +22,27 @@ const WEB_COMMANDS: { match: RegExp; url: string; label: string }[] = [
   { match: /twitter|x\.com/i, url: "https://x.com",           label: "X"         },
 ];
 
+// ─── Rotating tagline (changes on every app reopen / page load) ───────────────
+const TAGLINES = [
+  "Think clearly. Move forward.",
+  "One clear step at a time.",
+  "Less noise. More progress.",
+  "Ask better. Decide faster.",
+  "Small steps, steady momentum.",
+  "Focus on what matters next.",
+  "Clarity first. Action next.",
+  "Turn ideas into progress.",
+];
+function pickTagline(): string {
+  let last = -1;
+  try { last = Number(localStorage.getItem("omnix:tagline-index") ?? "-1"); } catch { /* storage blocked */ }
+  let i = Math.floor(Math.random() * TAGLINES.length);
+  if (TAGLINES.length > 1 && i === last) i = (i + 1) % TAGLINES.length;
+  try { localStorage.setItem("omnix:tagline-index", String(i)); } catch { /* ignore */ }
+  return TAGLINES[i];
+}
+const TAGLINE = pickTagline(); // computed once per page load
+
 // ─── Dashboard Page ───────────────────────────────────────────────────────────
 export default function DashboardPage() {
   const [, navigate] = useLocation();
@@ -81,7 +102,7 @@ export default function DashboardPage() {
           </span>
           <h1 className="text-2xl font-semibold tracking-[0.24em] text-foreground sm:text-3xl">OMNIX</h1>
         </div>
-        <p className="mb-5 text-sm tracking-wide text-muted-foreground">Think clearly. Move forward.</p>
+        <p className="mb-5 text-sm tracking-wide text-muted-foreground">{TAGLINE}</p>
       </div>
 
       <form

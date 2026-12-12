@@ -32,6 +32,7 @@ import {
 } from "../../lib/chatTiming";
 import { isPlaceholderTitle, parseConversationBackup, sanitizeUserTitle } from "../../lib/conversationMeta";
 import { autoNameConversation } from "../../lib/titleGenerator";
+import { buildMemoryPromptBlock, autoSaveMemories } from "../../lib/memoryExtractor";
 
 const router: IRouter = Router();
 
@@ -261,12 +262,14 @@ return;
 const personality = userSettings?.personality ?? "omni";
 const customPersonality = userSettings?.customPersonality ?? null;
 const userName = userSettings?.userName ?? null;
-const systemPrompt = getSystemPrompt(
-  currentTimestamp,
-  userName ?? undefined,
-  personality,
-  customPersonality ?? undefined,
-);
+const memoryBlock = await buildMemoryPromptBlock(userId);
+const systemPrompt =
+  getSystemPrompt(
+    currentTimestamp,
+    userName ?? undefined,
+    personality,
+    customPersonality ?? undefined,
+  ) + (memoryBlock ? `\n\n${memoryBlock}` : "");
 
 const chatMessages: { role: "system" | "user" | "assistant"; content: string }[] = [
   { role: "system", content: systemPrompt },
@@ -544,6 +547,11 @@ timing.mark("response_completion_started", {
 res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
 timing.mark("sse_done_sent", { success: responseCompleted });
 res.end();
+
+// Save durable facts the user shared. Runs after the reply is sent, so it never slows the chat.
+if (responseCompleted && fullResponse) {
+  void autoSaveMemories({ userId, userText: body.content, assistantText: fullResponse });
+}
 
 // Give a brand-new chat a short descriptive name (like ChatGPT/Claude). This runs after the reply
 // has been fully sent, only for the first exchange, and only while the title is still a placeholder.
